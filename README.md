@@ -26,3 +26,9 @@ References: AMD official ADLX sample https://gpuopen.com/manuals/adlx/programmin
 ## License and contributing
 
 Project source is licensed under [MPL-2.0](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## Automated Windows packages
+
+Before using the release workflow, set the repository Actions variable `ADLX_REF` (Settings > Secrets and variables > Actions > Variables) to the exact AMD SDK commit SHA used for a successful local build. If the SDK was downloaded as a ZIP, identify its release tag or obtain a pinned checkout and validate it first. The manual workflow also accepts an override. The build downloads that revision from AMD's official repository, builds the full x64 application, runs the existing self-test, and uploads a portable ZIP and SHA-256 checksum as an Actions artifact. No hardware is available on the runner; this is a build/smoke test only.
+
+After merging the workflow, use Actions > Windows release > Run workflow for a test build. Once validated, push a version tag (`git tag v0.3.1` and `git push origin v0.3.1`, if that tag does not already exist). A successful tag build creates a **draft** GitHub release. Review its assets, AMD redistribution terms and required third-party notices before publishing. The ZIP is unsigned. Keep the entire extracted directory together. Standard public-repository runners require no paid subscription.
