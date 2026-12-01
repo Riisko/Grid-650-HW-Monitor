@@ -1,0 +1,88 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      adlx_ref:
+        description: 'AMD ADLX commit SHA or tag (empty uses repository variable ADLX_REF)'
+        required: false
+        type: string
+      publish_draft:
+        description: 'Create draft release (only when running on a version tag)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Fetch AMD SDK
+        shell: pwsh
+        env:
+          ADLX_REF: ${{ inputs.adlx_ref || vars.ADLX_REF }}
+        run: |
+          if (!$env:ADLX_REF) { throw 'Set repository Actions variable ADLX_REF to a tested AMD SDK commit SHA or tag.' }
+          git clone --no-checkout https://github.com/GPUOpen-LibrariesAndSDKs/ADLX.git sdk/ADLX
+          if ($LASTEXITCODE) { throw 'SDK clone failed' }
+          git -C sdk/ADLX checkout --detach $env:ADLX_REF
+          if ($LASTEXITCODE) { throw 'SDK checkout failed' }
+          git -C sdk/ADLX rev-parse HEAD | Set-Content adlx-commit.txt
+      - name: Build x64
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
+          if not defined VSROOT exit /b 1
+          call "%VSROOT%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
+          if errorlevel 1 exit /b 1
+          powershell -NoProfile -File build.ps1
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          Push-Location publish
+          $p = Start-Process ./GridMonitor.exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or !(Test-Path self-test.txt)) { throw 'Self-test failed' }
+          Get-Content self-test.txt
+          Remove-Item self-test.txt
+          Pop-Location
+      - name: Package
+        shell: pwsh
+        run: |
+          if (!(Test-Path publish/GridMonitor.exe) -or !(Test-Path publish/GridAdlx.dll)) { throw 'Missing executable or GPU bridge' }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item LICENSE,README.md,THIRD-PARTY-NOTICES.md,adlx-commit.txt publish/
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "build-$env:GITHUB_RUN_NUMBER" }
+          if ($version -notmatch '^[A-Za-z0-9._-]+$') { throw 'Invalid version name' }
+          $zip = "GridMonitor-$version-win-x64.zip"
+          Compress-Archive -Path publish/* -DestinationPath "dist/$zip"
+          $hash = (Get-FileHash "dist/$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GridMonitor-win-x64
+          path: dist/
+          if-no-files-found: error
+  draft-release:
+    needs: package
+    if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.publish_draft)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GridMonitor-win-x64
+          path: dist
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --draft --generate-notes --title "Grid Monitor $GITHUB_REF_NAME"
