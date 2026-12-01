@@ -1,0 +1,14 @@
+.vs/
+.vscode/
+**/bin/
+**/obj/
+publish/
+sdk/
+*.user
+*.suo
+*.dll
+*.exe
+*.pdb
+*.log
+settings*.json
+self-test.txt

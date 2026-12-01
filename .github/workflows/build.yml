@@ -1,0 +1,23 @@
+name: Windows core build
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build without AMD SDK
+        shell: pwsh
+        run: ./build.ps1 -CoreOnly
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          Push-Location publish
+          $p = Start-Process ./GridMonitor.exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or !(Test-Path self-test.txt)) { throw 'Self-test failed' }
+          Get-Content self-test.txt
+          Pop-Location
