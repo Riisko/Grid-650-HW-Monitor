@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       adlx_ref:
-        description: 'AMD ADLX commit SHA or tag (empty uses repository variable ADLX_REF)'
+        description: 'AMD ADLX commit SHA or tag (empty uses ADLX_REF or pinned default)'
         required: false
         type: string
       publish_draft:
@@ -28,9 +28,9 @@ jobs:
       - name: Fetch AMD SDK
         shell: pwsh
         env:
-          ADLX_REF: ${{ inputs.adlx_ref || vars.ADLX_REF }}
+          ADLX_REF: ${{ inputs.adlx_ref || vars.ADLX_REF || '32b5a740d42295c5dfe9026b9f52683da0f3af91' }}
         run: |
-          if (!$env:ADLX_REF) { throw 'Set repository Actions variable ADLX_REF to a tested AMD SDK commit SHA or tag.' }
+          Write-Host "Using AMD ADLX revision $env:ADLX_REF"
           git clone --no-checkout https://github.com/GPUOpen-LibrariesAndSDKs/ADLX.git sdk/ADLX
           if ($LASTEXITCODE) { throw 'SDK clone failed' }
           git -C sdk/ADLX checkout --detach $env:ADLX_REF
