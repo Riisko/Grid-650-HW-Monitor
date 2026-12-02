@@ -1,11 +1,11 @@
 # Grid Monitor
 
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
-[![Desktop builds](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/avalonia.yml/badge.svg)](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/avalonia.yml)
+[![Desktop builds](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/build.yml/badge.svg)](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/build.yml)
 
 A lightweight Windows and Linux hardware monitor with Grid 650 ARRAY keyboard support and a local HTTP API compatible with Stream Deck System Vitals. No additional kernel drivers or cloud service required.
 
-**Current desktop preview: v0.4.0-alpha.6** — Avalonia UI, tested by the maintainer on Windows and Bazzite Linux.
+**Avalonia desktop for Windows and Linux.** The alpha.6 desktop was tested by the maintainer on Windows and Bazzite Linux; the 0.4.0 cleanup is pending CI validation.
 
 ## Screenshots
 
@@ -50,10 +50,10 @@ AMD monitoring was tested on Ryzen 9 5900X / Radeon RX 7900 XTX; the Linux UI, C
 
 ## Download and run
 
-Use [Releases](https://github.com/Riisko/Grid-650-HW-Monitor/releases) for published packages when available, or [Avalonia desktop builds](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/avalonia.yml) for CI preview artifacts. Select a successful run and download the Windows x64 or Linux x64 artifact. The Actions artifact is an outer archive containing the actual application package. GitHub's automatic source archives are not executables. The Cross-platform release workflow (PR #5) replaces the legacy WinForms release build and attaches both Avalonia packages and SHA-256 checksums to versioned GitHub releases.
+Use [Releases](https://github.com/Riisko/Grid-650-HW-Monitor/releases) for published packages when available, or [Avalonia desktop builds](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/build.yml) for CI preview artifacts. Select a successful run and download the Windows x64 or Linux x64 artifact. The Actions artifact is an outer archive containing the actual application package. GitHub's automatic source archives are not executables. The Cross-platform release workflow attaches both desktop packages and SHA-256 checksums to versioned GitHub releases.
 
 - **Windows:** extract the entire application ZIP and launch `GridMonitor.exe`. No .NET SDK or compiler needed for self-contained builds.
-- **Linux:** extract the application tar.gz and run `./GridMonitor` in a desktop session. Native desktop libraries are required; see the [desktop guide](crossplatform/README.md).
+- **Linux:** extract the application tar.gz and run `./GridMonitor` in a desktop session. Native desktop libraries are required; see the [desktop guide](docs/BUILDING.md).
 
 Exit older Grid Monitor or OHM instances before starting a new build to free the serial port and HTTP port. Back up your existing settings before testing previews.
 
@@ -79,7 +79,7 @@ In Settings > Sensor aliases, enter key=name pairs, using the exact names your p
 
 ## Build from source
 
-See [cross-platform build instructions](crossplatform/README.md) for .NET 10, AMD ADLX and the platform-specific prerequisites. The Avalonia project is `crossplatform/GridMonitor.Desktop.csproj`; the root project and build.ps1 retain the legacy Windows UI and build the native AMD bridge.
+See [cross-platform build instructions](docs/BUILDING.md) for .NET 10, AMD ADLX and the platform-specific prerequisites. The sole desktop project is `src/GridMonitor.csproj`. Use `scripts/build.ps1` on Windows or `bash scripts/build.sh` on Linux. Native ADLX compilation is handled separately by `scripts/build-adlx.ps1`.
 
 CI builds and smoke-tests Windows and Linux packages. Hosted runners cannot validate physical GPUs, keyboards or tray behavior. See [Actions](https://github.com/Riisko/Grid-650-HW-Monitor/actions).
 
@@ -87,7 +87,7 @@ CI builds and smoke-tests Windows and Linux packages. Hosted runners cannot vali
 
 Current Windows builds are unsigned. Windows may display SmartScreen reputation warnings for downloaded binaries. A warning is not evidence that a file is safe or malicious. Do not disable Defender or SmartScreen. Download only from this repository, verify release checksums when supplied, and check Windows Security protection history for actual malware detections. Report suspected false positives through [Microsoft's file submission portal](https://www.microsoft.com/en-us/wdsi/filesubmission).
 
-Trusted signing is being evaluated; no signing provider or certificate is currently configured. See the [proposed code signing policy and SignPath onboarding guide](docs/CODE-SIGNING.md), introduced in PR #5, and [Microsoft's signing guidance](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options).
+Trusted signing is being evaluated; no signing provider or certificate is currently configured. See the [proposed code signing policy and SignPath onboarding guide](docs/CODE-SIGNING.md) and [Microsoft's signing guidance](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options).
 
 ## License and contributing
 

@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Existing version tag to build (e.g. v0.4.0-alpha.6)'
+        description: 'Existing version tag to build (e.g. v0.4.0)'
         required: true
         type: string
 permissions:
@@ -50,7 +50,8 @@ jobs:
           TAG: ${{ needs.prepare.outputs.tag }}
         shell: pwsh
         run: |
-          dotnet publish crossplatform/GridMonitor.Desktop.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o desktop-out "-p:Version=$($env:TAG.Substring(1))" "-p:Product=Grid Monitor"
+          if (!(Test-Path src/GridMonitor.csproj)) { throw 'Use a tag created after the Avalonia-only cleanup; older tags use the previous source layout.' }
+          dotnet publish src/GridMonitor.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o desktop-out "-p:Version=$($env:TAG.Substring(1))" "-p:Product=Grid Monitor"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Fetch AMD SDK (Windows)
         if: runner.os == 'Windows'
@@ -70,9 +71,8 @@ jobs:
           if not defined VSROOT exit /b 1
           call "%VSROOT%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
           if errorlevel 1 exit /b 1
-          powershell -NoProfile -File build.ps1
+          powershell -NoProfile -File scripts\build-adlx.ps1
           if errorlevel 1 exit /b 1
-          copy publish\GridAdlx.dll desktop-out\GridAdlx.dll
       - name: Windows smoke test
         if: runner.os == 'Windows'
         shell: pwsh
@@ -83,7 +83,7 @@ jobs:
           Get-Content self-test.txt
           Remove-Item self-test.txt
           Pop-Location
-          Copy-Item LICENSE,THIRD-PARTY-NOTICES.md,crossplatform/README.md desktop-out/
+          Copy-Item LICENSE,THIRD-PARTY-NOTICES.md,docs/BUILDING.md desktop-out/
 
       - name: Linux smoke test and probe
         if: runner.os == 'Linux'
@@ -96,7 +96,7 @@ jobs:
           rm self-test.txt
           ./GridMonitor --probe
           cd ..
-          cp LICENSE THIRD-PARTY-NOTICES.md crossplatform/README.md desktop-out/
+          cp LICENSE THIRD-PARTY-NOTICES.md docs/BUILDING.md desktop-out/
 
       - name: Upload executable for SignPath
         if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
