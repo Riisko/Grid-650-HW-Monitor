@@ -35,7 +35,8 @@ sealed class DashboardWindow:Window {
     readonly TextBox port=new(),custom=new(),aliases=new(){AcceptsReturn=true,MinHeight=160},httpPort=new();
     readonly ComboBox mode=new(){ItemsSource=new[]{"Off","Hardware","Clock","Text"}},theme=new(){ItemsSource=new[]{"System","Light","Dark"}};
     readonly CheckBox fahrenheit=new(){Content="Fahrenheit"},legacy=new(){Content="Legacy clock milliseconds"},showUnavailable=new(){Content="Show unavailable sensors"};
-    readonly Dictionary<string,(TextBlock value,ProgressBar? bar)> tiles=new();
+    readonly Dictionary<string,(TextBlock value,ProgressBar? bar,StackPanel panel)> tiles=new();
+    readonly Dictionary<Grid,List<string>> tileGroups=new();
     readonly TextBlock cpuTitle=new(),gpuTitle=new(),ramCapacity=new(),vramCapacity=new();
     readonly StackPanel disks=new(){Spacing=8};
     SerialPort? serial; WebApplication? web; DateTime retry,lastClock,lastTick=DateTime.UtcNow;
@@ -46,7 +47,7 @@ sealed class DashboardWindow:Window {
     static Border Panel(Control child)=>new(){BorderBrush=Brushes.Gray,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Padding=new Thickness(12),Child=child};
     static ScrollViewer Scroll(Control child)=>new(){Content=child,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled};
     public DashboardWindow(){
-        Title="Grid Monitor 0.4.0-alpha.2";Width=Math.Max(680,cfg.WindowWidth);Height=Math.Max(480,cfg.WindowHeight);MinWidth=650;MinHeight=450;
+        Title="Grid Monitor 0.4.0-alpha.3";Width=Math.Max(680,cfg.WindowWidth);Height=Math.Max(480,cfg.WindowHeight);MinWidth=650;MinHeight=450;
         port.Text=cfg.Port;custom.Text=cfg.Text;mode.SelectedItem=cfg.Mode;theme.SelectedItem=cfg.Theme;fahrenheit.IsChecked=cfg.Fahrenheit;legacy.IsChecked=cfg.LegacyClock;httpPort.Text=cfg.HttpPort.ToString();showUnavailable.IsChecked=cfg.ShowUnavailable;
         aliases.Text=string.Join(Environment.NewLine,cfg.Aliases.OrderBy(x=>x.Key).Select(x=>x.Key+"="+x.Value));
         AddSection(cpuTitle,"CPU",new[]{("cpu","CPU utilisation","%",true),("cpu_clock","CPU frequency","MHz",false),("cpu_temp","CPU temperature","°C",false)});
@@ -66,8 +67,8 @@ sealed class DashboardWindow:Window {
     void AddSection(TextBlock title,string name,(string key,string label,string unit,bool bar)[] defs,Control? extra=null){
         title.Text=name;title.FontSize=18;title.FontWeight=FontWeight.SemiBold;
         var section=new StackPanel{Spacing=10};section.Children.Add(title);
-        var grid=new Grid{ColumnDefinitions=new ColumnDefinitions("*,*")};
-        for(int i=0;i<defs.Length;i++){if(i%2==0)grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));var d=defs[i];var tile=new StackPanel{Spacing=4,Margin=new Thickness(4)};tile.Children.Add(Text(d.label));var val=Text("Unavailable",23);tile.Children.Add(val);ProgressBar? bar=d.bar?new ProgressBar{Minimum=0,Maximum=100,Height=7}:null;if(bar!=null)tile.Children.Add(bar);tiles[d.key]=(val,bar);Grid.SetRow(tile,i/2);Grid.SetColumn(tile,i%2);grid.Children.Add(tile);}
+        var grid=new Grid{ColumnDefinitions=new ColumnDefinitions("*,*")};tileGroups[grid]=new();
+        for(int i=0;i<defs.Length;i++){if(i%2==0)grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));var d=defs[i];var tile=new StackPanel{Spacing=4,Margin=new Thickness(4)};tile.Children.Add(Text(d.label));var val=Text("Unavailable",23);tile.Children.Add(val);ProgressBar? bar=d.bar?new ProgressBar{Minimum=0,Maximum=100,Height=7}:null;if(bar!=null)tile.Children.Add(bar);tiles[d.key]=(val,bar,tile);tileGroups[grid].Add(d.key);Grid.SetRow(tile,i/2);Grid.SetColumn(tile,i%2);grid.Children.Add(tile);}
         section.Children.Add(grid);if(extra!=null)section.Children.Add(extra);cards.Children.Add(Panel(section));
     }
     async Task StartWeb(){try{web=await WebServer.Start(published,cfg.HttpPort);Status(httpStatus,"HTTP :"+cfg.HttpPort,true);}catch(Exception e){Status(httpStatus,"HTTP unavailable",false);Log.Write(e.ToString());}}
@@ -87,13 +88,17 @@ sealed class DashboardWindow:Window {
         var keys=alternate.Readings.Select(r=>r.Key).ToHashSet();
         return sample with {GpuStatus=alternate.GpuStatus,Readings=sample.Readings.Where(r=>!keys.Contains(r.Key)).Concat(alternate.Readings).ToArray()};
     }
-    async Task Tick(){if(busy||exiting)return;busy=true;try{var now=DateTime.UtcNow;if(now-lastTick>TimeSpan.FromSeconds(10)){CloseSerial();retry=lastClock=DateTime.MinValue;}lastTick=now;var task=Task.Run(Poll);pending=task;var s=await task;if(exiting)return;published.Update(s,cfg.Aliases);Update(s);SendSample(s);Status(gpuStatus,s.GpuStatus,s.Get("gpu").HasValue?true:s.GpuStatus.Contains("partial")?null:false);Status(serialStatus,cfg.Mode=="Off"?"ARRAY disabled":serial?.IsOpen==true?"ARRAY "+cfg.Port:"ARRAY disconnected",cfg.Mode=="Off"?null:serial?.IsOpen==true);diagnostics.Text=$"Last sample: {s.Timestamp:O}\n{s.GpuStatus}\nLast serial packet: {lastPacket}\nSettings: {Settings.PathName}";}catch(Exception e){diagnostics.Text=e.ToString();Log.Write(e.ToString());}finally{busy=false;}}
+    async Task Tick(){if(busy||exiting)return;busy=true;try{var now=DateTime.UtcNow;if(now-lastTick>TimeSpan.FromSeconds(10)){CloseSerial();retry=lastClock=DateTime.MinValue;}lastTick=now;var task=Task.Run(Poll);pending=task;var s=await task;if(exiting)return;published.Update(s,cfg.Aliases);Update(s);SendSample(s);Status(gpuStatus,s.GpuStatus,s.GpuStatus.Contains("estimate")||s.GpuStatus.Contains("partial")?null:s.Get("gpu").HasValue);Status(serialStatus,cfg.Mode=="Off"?"ARRAY disabled":serial?.IsOpen==true?"ARRAY "+cfg.Port:"ARRAY disconnected",cfg.Mode=="Off"?null:serial?.IsOpen==true);diagnostics.Text=$"Last sample: {s.Timestamp:O}\n{s.GpuStatus}\nLast serial packet: {lastPacket}\nSettings: {Settings.PathName}";}catch(Exception e){diagnostics.Text=e.ToString();Log.Write(e.ToString());}finally{busy=false;}}
     void Update(Sample s){
         cpuTitle.Text=s.Readings.FirstOrDefault(r=>r.Key=="cpu")?.Hardware??"CPU";gpuTitle.Text=s.Readings.FirstOrDefault(r=>r.Key=="gpu")?.Hardware??"GPU";
         string F(double? x,string unit)=>x is double d?$"{d:0.0} {unit}":"Unavailable";
-        foreach(var (key,tile) in tiles){var r=s.Readings.FirstOrDefault(r=>r.Key==key);tile.value.Text=key=="gpu_fan"&&r?.Value==null&&s.Get("gpu_fan_percent") is double fan?F(fan,"%"):F(r?.Value,r?.Unit??"");if(tile.bar!=null)tile.bar.Value=Math.Clamp(r?.Value??0,0,100);}
+        foreach(var (key,tile) in tiles){var r=s.Readings.FirstOrDefault(r=>r.Key==key);tile.value.Text=key=="gpu_fan"&&r?.Value==null&&s.Get("gpu_fan_percent") is double fan?F(fan,"%"):F(r?.Value,r?.Unit??"");if(tile.bar!=null)tile.bar.Value=Math.Clamp(r?.Value??0,0,100);tile.panel.IsVisible=showUnavailable.IsChecked==true||r?.Value.HasValue==true||(key=="gpu_fan"&&s.Get("gpu_fan_percent").HasValue);}
+        foreach(var (grid,keys) in tileGroups){
+            int i=0;foreach(var key in keys){var tile=tiles[key].panel;if(!tile.IsVisible)continue;Grid.SetRow(tile,i/2);Grid.SetColumn(tile,i%2);i++;}
+        }
+        tiles["gpu"].value.Text=s.GpuStatus.Contains("estimate")&&s.Get("gpu") is double est?$"{est:0.0} % (estimate)":tiles["gpu"].value.Text;
         string Capacity(string used,string total)=>s.Get(used) is double u&&s.Get(total) is double t?$"{u:0.0} / {t:0.0} GB":"Capacity unavailable";
-        ramCapacity.Text=Capacity("ram_used","ram_total");vramCapacity.Text=Capacity("vram_used","vram_total");
+        ramCapacity.Text=Capacity("ram_used","ram_total");vramCapacity.Text=Capacity("vram_used","vram_total");vramCapacity.IsVisible=showUnavailable.IsChecked==true||s.Get("vram_total").HasValue;
         disks.Children.Clear();foreach(var r in s.Readings.Where(r=>r.Key.StartsWith("disk_")&&r.Key!="disk_activity")){disks.Children.Add(Text(r.Hardware+"  "+F(r.Value,r.Unit)));disks.Children.Add(new ProgressBar{Minimum=0,Maximum=100,Value=Math.Clamp(r.Value??0,0,100),Height=7});}
         details.Children.Clear();details.Children.Add(Text("Sensor   |   Current   |   Minimum   |   Maximum",15));foreach(var r in s.Readings.Where(r=>showUnavailable.IsChecked==true||(r.Value.HasValue&&!(r.Key=="gpu_board_power"&&s.Get("gpu_chip_power")==null)))){var range=published.Range(r.Key);details.Children.Add(Text($"{cfg.Aliases.GetValueOrDefault(r.Key,r.Name)} ({r.Hardware})  |  {F(r.Value,r.Unit)}  |  {F(range.min,r.Unit)}  |  {F(range.max,r.Unit)}"));}
     }
