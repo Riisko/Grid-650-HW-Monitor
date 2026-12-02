@@ -26,6 +26,7 @@ sealed class DesktopApp:Application {
 sealed class DashboardWindow:Window {
     readonly Settings cfg=Settings.Load();
     readonly Published published=new();
+    readonly VendorGpu alternateGpu=new();
     readonly LinuxMonitor? linux=OperatingSystem.IsLinux()?new():null;
     readonly MonitorCore? windows=OperatingSystem.IsWindows()?new():null;
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)};
@@ -45,12 +46,12 @@ sealed class DashboardWindow:Window {
     static Border Panel(Control child)=>new(){BorderBrush=Brushes.Gray,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Padding=new Thickness(12),Child=child};
     static ScrollViewer Scroll(Control child)=>new(){Content=child,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled};
     public DashboardWindow(){
-        Title="Grid Monitor 0.4.0-alpha.1";Width=Math.Max(680,cfg.WindowWidth);Height=Math.Max(480,cfg.WindowHeight);MinWidth=650;MinHeight=450;
+        Title="Grid Monitor 0.4.0-alpha.2";Width=Math.Max(680,cfg.WindowWidth);Height=Math.Max(480,cfg.WindowHeight);MinWidth=650;MinHeight=450;
         port.Text=cfg.Port;custom.Text=cfg.Text;mode.SelectedItem=cfg.Mode;theme.SelectedItem=cfg.Theme;fahrenheit.IsChecked=cfg.Fahrenheit;legacy.IsChecked=cfg.LegacyClock;httpPort.Text=cfg.HttpPort.ToString();showUnavailable.IsChecked=cfg.ShowUnavailable;
         aliases.Text=string.Join(Environment.NewLine,cfg.Aliases.OrderBy(x=>x.Key).Select(x=>x.Key+"="+x.Value));
         AddSection(cpuTitle,"CPU",new[]{("cpu","CPU utilisation","%",true),("cpu_clock","CPU frequency","MHz",false),("cpu_temp","CPU temperature","°C",false)});
         AddSection(Text("System memory",18),"System memory",new[]{("ram","RAM utilisation","%",true)},ramCapacity);
-        AddSection(gpuTitle,"AMD GPU",new[]{("gpu","GPU utilisation","%",true),("vram","VRAM utilisation","%",true),("gpu_temp","GPU temperature","°C",false),("gpu_hotspot","Hotspot","°C",false),("gpu_power","GPU power","W",false),("gpu_clock","GPU clock","MHz",false),("gpu_fan","Fan speed","RPM",false)},vramCapacity);
+        AddSection(gpuTitle,"GPU",new[]{("gpu","GPU utilisation","%",true),("vram","VRAM utilisation","%",true),("gpu_temp","GPU temperature","°C",false),("gpu_hotspot","Hotspot","°C",false),("gpu_power","GPU power","W",false),("gpu_clock","GPU clock","MHz",false),("gpu_fan","Fan speed","RPM",false)},vramCapacity);
         AddSection(Text("Storage",18),"Storage",new[]{("disk_activity","Disk activity","%",true)},disks);
         var settings=new StackPanel{Spacing=8,Margin=new Thickness(12)};
         foreach(var c in new Control[]{Text("Serial port (COM6 or /dev/ttyACM0)"),port,Button("List serial ports",()=>error.Text=string.Join(", ",SerialPort.GetPortNames())),Text("Display mode"),mode,Text("Custom text"),custom,legacy,fahrenheit,Text("HTTP port (restart to change)"),httpPort,Text("Appearance"),theme,Text("Sensor aliases (key=name, one per line)"),aliases,Row(Button("Apply settings",Apply),Button("Sync clock",SyncClock)),error})settings.Children.Add(c);
@@ -76,12 +77,21 @@ sealed class DashboardWindow:Window {
     bool Connect(){if(serial?.IsOpen==true)return true;if(string.IsNullOrWhiteSpace(cfg.Port)||DateTime.UtcNow<retry)return false;retry=DateTime.UtcNow.AddSeconds(5);try{CloseSerial();serial=new SerialPort(cfg.Port,115200,Parity.None,8,StopBits.One){WriteTimeout=250,ReadTimeout=250,Handshake=Handshake.None};serial.Open();lastClock=DateTime.MinValue;return true;}catch(Exception e){Log.Write(e.Message);CloseSerial();return false;}}
     void Send(string packet){try{serial!.Write(packet);lastPacket=packet;}catch(Exception e){Log.Write(e.Message);CloseSerial();}}
     void SyncClock(){if(!exiting&&Connect()){Send(ArrayProtocol.Clock(DateTime.Now,cfg.LegacyClock));lastClock=DateTime.Now;}}
-    void SendSample(Sample s){if(cfg.Mode=="Off"){CloseSerial();return;}if(!Connect())return;switch(cfg.Mode){case "Clock":if(DateTime.Now-lastClock>=TimeSpan.FromMinutes(1)||DateTime.Now<lastClock)SyncClock();break;case "Text":Send(ArrayProtocol.Text(cfg.Text));break;case "Hardware":if(new[]{"cpu","ram","gpu","gpu_temp","vram"}.All(k=>s.Get(k).HasValue))Send(ArrayProtocol.Hardware(s,cfg.Fahrenheit));break;}}
-    async Task Tick(){if(busy||exiting)return;busy=true;try{var now=DateTime.UtcNow;if(now-lastTick>TimeSpan.FromSeconds(10)){CloseSerial();retry=lastClock=DateTime.MinValue;}lastTick=now;var task=Task.Run(()=>linux?.Poll()??windows!.Poll());pending=task;var s=await task;if(exiting)return;published.Update(s,cfg.Aliases);Update(s);SendSample(s);Status(gpuStatus,s.GpuStatus,s.Get("gpu").HasValue);Status(serialStatus,cfg.Mode=="Off"?"ARRAY disabled":serial?.IsOpen==true?"ARRAY "+cfg.Port:"ARRAY disconnected",cfg.Mode=="Off"?null:serial?.IsOpen==true);diagnostics.Text=$"Last sample: {s.Timestamp:O}\n{s.GpuStatus}\nLast serial packet: {lastPacket}\nSettings: {Settings.PathName}";}catch(Exception e){diagnostics.Text=e.ToString();Log.Write(e.ToString());}finally{busy=false;}}
+    void SendSample(Sample s){if(cfg.Mode=="Off"){CloseSerial();return;}if(!Connect())return;switch(cfg.Mode){case "Clock":if(DateTime.Now-lastClock>=TimeSpan.FromMinutes(1)||DateTime.Now<lastClock)SyncClock();break;case "Text":Send(ArrayProtocol.Text(cfg.Text));break;case "Hardware":if(new[]{"cpu","ram"}.All(k=>s.Get(k).HasValue))Send(ArrayProtocol.Hardware(s,cfg.Fahrenheit));break;}}
+    Sample Poll(){
+        if(linux!=null)return linux.Poll();
+        var sample=windows!.Poll();
+        if(sample.Get("gpu").HasValue)return sample;
+        var alternate=alternateGpu.PollWindowsNvidia();
+        if(alternate==null)return sample with {GpuStatus="GPU telemetry unavailable",Readings=sample.Readings.Select(r=>r.Hardware=="GPU"||r.Hardware=="AMD GPU"?r with {Hardware="GPU"}:r).ToArray()};
+        var keys=alternate.Readings.Select(r=>r.Key).ToHashSet();
+        return sample with {GpuStatus=alternate.GpuStatus,Readings=sample.Readings.Where(r=>!keys.Contains(r.Key)).Concat(alternate.Readings).ToArray()};
+    }
+    async Task Tick(){if(busy||exiting)return;busy=true;try{var now=DateTime.UtcNow;if(now-lastTick>TimeSpan.FromSeconds(10)){CloseSerial();retry=lastClock=DateTime.MinValue;}lastTick=now;var task=Task.Run(Poll);pending=task;var s=await task;if(exiting)return;published.Update(s,cfg.Aliases);Update(s);SendSample(s);Status(gpuStatus,s.GpuStatus,s.Get("gpu").HasValue?true:s.GpuStatus.Contains("partial")?null:false);Status(serialStatus,cfg.Mode=="Off"?"ARRAY disabled":serial?.IsOpen==true?"ARRAY "+cfg.Port:"ARRAY disconnected",cfg.Mode=="Off"?null:serial?.IsOpen==true);diagnostics.Text=$"Last sample: {s.Timestamp:O}\n{s.GpuStatus}\nLast serial packet: {lastPacket}\nSettings: {Settings.PathName}";}catch(Exception e){diagnostics.Text=e.ToString();Log.Write(e.ToString());}finally{busy=false;}}
     void Update(Sample s){
-        cpuTitle.Text=s.Readings.FirstOrDefault(r=>r.Key=="cpu")?.Hardware??"CPU";gpuTitle.Text=s.Readings.FirstOrDefault(r=>r.Key=="gpu")?.Hardware??"AMD GPU";
+        cpuTitle.Text=s.Readings.FirstOrDefault(r=>r.Key=="cpu")?.Hardware??"CPU";gpuTitle.Text=s.Readings.FirstOrDefault(r=>r.Key=="gpu")?.Hardware??"GPU";
         string F(double? x,string unit)=>x is double d?$"{d:0.0} {unit}":"Unavailable";
-        foreach(var (key,tile) in tiles){var r=s.Readings.FirstOrDefault(r=>r.Key==key);tile.value.Text=F(r?.Value,r?.Unit??"");if(tile.bar!=null)tile.bar.Value=Math.Clamp(r?.Value??0,0,100);}
+        foreach(var (key,tile) in tiles){var r=s.Readings.FirstOrDefault(r=>r.Key==key);tile.value.Text=key=="gpu_fan"&&r?.Value==null&&s.Get("gpu_fan_percent") is double fan?F(fan,"%"):F(r?.Value,r?.Unit??"");if(tile.bar!=null)tile.bar.Value=Math.Clamp(r?.Value??0,0,100);}
         string Capacity(string used,string total)=>s.Get(used) is double u&&s.Get(total) is double t?$"{u:0.0} / {t:0.0} GB":"Capacity unavailable";
         ramCapacity.Text=Capacity("ram_used","ram_total");vramCapacity.Text=Capacity("vram_used","vram_total");
         disks.Children.Clear();foreach(var r in s.Readings.Where(r=>r.Key.StartsWith("disk_")&&r.Key!="disk_activity")){disks.Children.Add(Text(r.Hardware+"  "+F(r.Value,r.Unit)));disks.Children.Add(new ProgressBar{Minimum=0,Maximum=100,Value=Math.Clamp(r.Value??0,0,100),Height=7});}
