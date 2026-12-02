@@ -7,6 +7,27 @@ A lightweight Windows and Linux hardware monitor with Grid 650 ARRAY keyboard su
 
 **Current desktop preview: v0.4.0-alpha.6** — Avalonia UI, tested by the maintainer on Windows and Bazzite Linux.
 
+## Screenshots
+
+Grid Monitor v0.4.0-alpha.6 running on Windows with a Ryzen 9 5900X and Radeon RX 7900 XTX.
+
+### System overview
+
+![Grid Monitor overview with CPU, memory, GPU and storage readings](docs/screenshots/overview.png)
+
+<details>
+<summary>Detailed sensors and settings</summary>
+
+### Detailed sensors
+
+![Detailed sensor readings with current, minimum and maximum values](docs/screenshots/sensors.png)
+
+### Settings
+
+![Responsive settings for ARRAY, startup, HTTP and sensor aliases](docs/screenshots/settings.png)
+
+</details>
+
 ## Features
 
 - Responsive overview and settings, detailed sensors with minimum/maximum values, light/dark/system appearance.
