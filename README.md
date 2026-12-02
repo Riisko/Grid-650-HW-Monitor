@@ -1,34 +1,96 @@
-# Grid Monitor — v0.3.1 community preview
+# Grid Monitor
 
-A lightweight Windows x64 hardware monitor with AMD Radeon telemetry, Grid 650 ARRAY serial output and Stream Deck System Vitals integration. Originally tested on a Ryzen 9 5900X and Radeon RX 7900 XTX (v0.2).
-No code from the supplied OHM binaries is included or executed. No custom kernel driver, telemetry or paid dependency. GPU access uses existing AMD display driver through AMD ADLX. This is a source preview, not a compiled or Windows-tested release.
+[![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
+[![Desktop builds](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/avalonia.yml/badge.svg)](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/avalonia.yml)
 
-## Build
-1. Install .NET 10 SDK from https://dotnet.microsoft.com/download/dotnet/10.0 and Visual Studio Build Tools with Desktop development with C++ (MSVC and Windows SDK). Both are available free subject to their respective terms.
-2. Download AMD's ADLX SDK from https://github.com/GPUOpen-LibrariesAndSDKs/ADLX (Code > Download ZIP). Extract so `sdk\ADLX\SDK\Include\IPerformanceMonitoring.h` exists; alternatively pass the extracted root with `-AdlxSdk`.
-3. Open **x64 Native Tools Command Prompt for VS**, cd into this folder, run `powershell -NoProfile -File .\build.ps1`. If your execution policy prevents scripts, review the script and use an allowed local script invocation under your policy. No Defender exclusions required.
-4. Open `publish\GridMonitor.exe`. Keep all published files together. To test CPU/RAM/disks/HTTP without C++ or ADLX, run `build.ps1 -CoreOnly` from PowerShell; GPU readings will be unavailable.
+A lightweight Windows and Linux hardware monitor with Grid 650 ARRAY keyboard support and a local HTTP API compatible with Stream Deck System Vitals. No additional kernel drivers or cloud service required.
 
-## First run
-Stop OHM completely first (including tray) to free port 8085 and the keyboard COM port. Check GPU status and compare readings with Task Manager/Adrenalin. The GPU backend automatically selects one AMD adapter, preferring discrete GPUs and then greater reported VRAM capacity. It reads the adapter name and total VRAM directly through ADLX. Missing or zero capacity produces an unavailable percentage, never an assumed capacity. CPU model is read from Windows. Other AMD models and multi-adapter systems have not yet been hardware-tested; NVIDIA and Intel GPU telemetry are not implemented. CPU frequency is an OS-reported average, not instantaneous effective clock. Disk activity is aggregate physical disk busy time; disk usage is filesystem capacity used. Disk performance counters use English counter names and may be unavailable on non-English Windows.
+**Current desktop preview: v0.4.0-alpha.6** — Avalonia UI, tested by the maintainer on Windows and Bazzite Linux.
 
-Open http://127.0.0.1:8085/api/stats and http://127.0.0.1:8085/data.json in your browser. The latter is a reconstructed OHM-compatible tree with stable IDs for the lifetime of the process, min/max since launch and sensor names. System Vitals was validated with aliases in v0.1; v0.2 retains the same JSON structure. If it requires aliases, use the settings button, edit `Aliases` in JSON (e.g. `"gpu_temp": "SD_GPU_TEMP_LHW"` using the name your plugin expects), save, exit via tray and restart. HTTP is IPv4 loopback only, GET only. `/api/cpu`, `/api/gpu_temp` etc. return individual values. Unavailable readings are null in the native API and '-' in OHM output.
+## Screenshots
 
-Select the ARRAY COM port, choose Hardware or Clock or Text and press Apply. Serial is disabled by default; 115200 baud, 8N1 ASCII, no newline. Hardware packet uses 13 documented fields, integer values with no fixed width; CPU temperature/power/voltage are zero placeholders ONLY on the wire, and required metrics must be available before transmission. CPU clock also uses zero if unavailable. If the keyboard behaves incorrectly, switch Off and report the packet displayed in the status bar. Clock defaults to documented format; optional milliseconds variant is inferred from old EXE strings, not confirmed. Text is uppercase, max 11 ASCII characters, conservative supported range; clock sync every minute, no Spotify.
+Grid Monitor v0.4.0-alpha.6 running on Windows with a Ryzen 9 5900X and Radeon RX 7900 XTX.
 
-Close/minimize hides to tray; right-click tray > Exit or use the Exit button to quit. Launching another current instance requests window restoration. Shutdown cleanup runs off the UI thread, with a five-second timeout and process exit fallback. Apply persists configuration in `%LOCALAPPDATA%\GridMonitor\settings.json`. Start with Windows is opt-in. Aliases can be edited live using the Aliases dialog; HTTP port can be edited in settings JSON while the app is stopped. Do not edit settings while pressing Apply, as Apply overwrites the file.
+### System overview
 
-## Tests
-From PowerShell in publish directory: `Start-Process .\GridMonitor.exe -ArgumentList '--self-test' -Wait`; inspect `self-test.txt`. Smoke test covers packet strings and presence of computer node. v0.3.1 Windows compile and hardware validation remain outstanding; v0.2 was validated on the original test system. If compilation fails, send the full error output. No binary is included in this archive.
+![Grid Monitor overview with CPU, memory, GPU and storage readings](docs/screenshots/overview.png)
 
-References: AMD official ADLX sample https://gpuopen.com/manuals/adlx/programming-with-adlx/adlx-samples/cplus-samples/performance-monitoring/perfgpumetrics/ ; user-provided ARRAY serial manual and old OHM configuration. AMD SDK is obtained separately under its own license.
+<details>
+<summary>Detailed sensors and settings</summary>
+
+### Detailed sensors
+
+![Detailed sensor readings with current, minimum and maximum values](docs/screenshots/sensors.png)
+
+### Settings
+
+![Responsive settings for ARRAY, startup, HTTP and sensor aliases](docs/screenshots/settings.png)
+
+</details>
+
+## Features
+
+- Responsive overview and settings, detailed sensors with minimum/maximum values, light/dark/system appearance.
+- CPU load and clock, RAM usage, disk capacity, GPU utilisation, temperature, clock, power, fan and VRAM where the installed driver exposes them.
+- ARRAY hardware statistics, clock synchronisation and custom text over serial (115200 baud).
+- Read-only local HTTP API, configurable sensor aliases and connection indicators.
+- Tray operation, optional startup at login and single-instance activation.
+
+## Hardware support
+
+| Backend | Windows | Linux |
+| --- | --- | --- |
+| AMD Radeon | ADLX with existing AMD display driver | AMDGPU sysfs/hwmon |
+| NVIDIA | nvidia-smi, if available | nvidia-smi, if available |
+| Intel graphics | Not implemented | DRM discovery and clock; best-effort readable-client utilisation estimate |
+| CPU temperature | Not implemented | coretemp/k10temp where exposed |
+| Disk activity | Windows counters | Not implemented |
+
+AMD monitoring was tested on Ryzen 9 5900X / Radeon RX 7900 XTX; the Linux UI, CPU temperature and Intel GPU clock were tested on Bazzite with an i7-10610U. NVIDIA and other configurations still need hardware validation. Integrated graphics may not report dedicated VRAM, fan or temperature. Missing readings remain unavailable in the API, rather than fabricated. Some Linux mounts may report misleading capacity (image-based distributions); filesystem filtering remains pending.
+
+## Download and run
+
+Use [Releases](https://github.com/Riisko/Grid-650-HW-Monitor/releases) for published packages when available, or [Avalonia desktop builds](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/avalonia.yml) for CI preview artifacts. Select a successful run and download the Windows x64 or Linux x64 artifact. The Actions artifact is an outer archive containing the actual application package. GitHub's automatic source archives are not executables. The Cross-platform release workflow (PR #5) replaces the legacy WinForms release build and attaches both Avalonia packages and SHA-256 checksums to versioned GitHub releases.
+
+- **Windows:** extract the entire application ZIP and launch `GridMonitor.exe`. No .NET SDK or compiler needed for self-contained builds.
+- **Linux:** extract the application tar.gz and run `./GridMonitor` in a desktop session. Native desktop libraries are required; see the [desktop guide](crossplatform/README.md).
+
+Exit older Grid Monitor or OHM instances before starting a new build to free the serial port and HTTP port. Back up your existing settings before testing previews.
+
+## Configuration
+
+Open **Settings** to select a serial port (e.g. COM6 or /dev/ttyACM0), display mode and sensor aliases. Press Apply settings. Serial output is off by default. Missing hardware fields are zero placeholders only in the ARRAY packet; CPU temperature, power and voltage fields are still placeholders on the keyboard.
+
+Enable startup or tray options under Desktop & startup. Linux tray support needs a compatible StatusNotifier host (GNOME may require an AppIndicator extension) and gdbus. On Debian/Ubuntu, serial access may require membership of the device's dialout group. Do not run as root. Apply again after moving the executable so the startup path is updated.
+
+To uninstall, disable startup in Settings, apply, exit the application and remove its extracted directory. Optionally remove its local configuration and logs. Settings live under the per-user LocalApplicationData GridMonitor directory (typically %LOCALAPPDATA% on Windows and ~/.local/share on Linux).
+
+## HTTP / Stream Deck
+
+Default port: 8085, IPv4 loopback only. No external telemetry.
+
+| Endpoint | Description |
+| --- | --- |
+| http://127.0.0.1:8085/data.json | OHM-compatible sensor tree |
+| http://127.0.0.1:8085/api/stats | All readings |
+| http://127.0.0.1:8085/api/cpu | Individual reading |
+
+In Settings > Sensor aliases, enter key=name pairs, using the exact names your plugin expects (for example gpu_temp=SD_GPU_TEMP_LHW). HTTP port changes require restart. The server retries a failed bind and Diagnostics displays errors.
+
+## Build from source
+
+See [cross-platform build instructions](crossplatform/README.md) for .NET 10, AMD ADLX and the platform-specific prerequisites. The Avalonia project is `crossplatform/GridMonitor.Desktop.csproj`; the root project and build.ps1 retain the legacy Windows UI and build the native AMD bridge.
+
+CI builds and smoke-tests Windows and Linux packages. Hosted runners cannot validate physical GPUs, keyboards or tray behavior. See [Actions](https://github.com/Riisko/Grid-650-HW-Monitor/actions).
+
+## Code signing policy
+
+Current Windows builds are unsigned. Windows may display SmartScreen reputation warnings for downloaded binaries. A warning is not evidence that a file is safe or malicious. Do not disable Defender or SmartScreen. Download only from this repository, verify release checksums when supplied, and check Windows Security protection history for actual malware detections. Report suspected false positives through [Microsoft's file submission portal](https://www.microsoft.com/en-us/wdsi/filesubmission).
+
+Trusted signing is being evaluated; no signing provider or certificate is currently configured. See the [proposed code signing policy and SignPath onboarding guide](docs/CODE-SIGNING.md), introduced in PR #5, and [Microsoft's signing guidance](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options).
 
 ## License and contributing
 
-Project source is licensed under [MPL-2.0](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[MPL-2.0](LICENSE) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD-PARTY-NOTICES.md) · [Changelog](CHANGELOG.md)
 
-## Automated Windows packages
-
-The release workflow defaults to AMD ADLX commit `32b5a740d42295c5dfe9026b9f52683da0f3af91` (September 2026, ADLX 2.0 series). No repository variable is required. To use a different tested revision, set the repository Actions variable `ADLX_REF` (Settings > Secrets and variables > Actions > Variables), or supply the manual workflow input. The default revision has not yet been validated by a successful Grid Monitor build. The build downloads that revision from AMD's official repository, builds the full x64 application, runs the existing self-test, and uploads a portable ZIP and SHA-256 checksum as an Actions artifact. No hardware is available on the runner; this is a build/smoke test only.
-
-After merging the workflow, use Actions > Windows release > Run workflow for a test build. Once validated, push a version tag (`git tag v0.3.1` and `git push origin v0.3.1`, if that tag does not already exist). A successful tag build creates a **draft** GitHub release. Review its assets, AMD redistribution terms and required third-party notices before publishing. The ZIP is unsigned. Keep the entire extracted directory together. Standard public-repository runners require no paid subscription.
+Third-party components retain their own licenses. Binary redistribution terms and notices must be reviewed before public distribution. No original Open Hardware Monitor binaries are bundled.
