@@ -1,0 +1,17 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+using System.Text.Json;
+namespace GridMonitor;
+sealed class Settings {
+    public string Theme {get;set;}="System"; public bool ShowUnavailable {get;set;} public int WindowWidth {get;set;}=920; public int WindowHeight {get;set;}=850; public int? WindowX {get;set;} public int? WindowY {get;set;} public string Port {get;set;}=""; public string Mode {get;set;}="Off"; public string Text {get;set;}="HELLO WORLD"; public bool LegacyClock {get;set;} public bool Fahrenheit {get;set;} public bool StartWithWindows {get;set;} public int HttpPort {get;set;}=8085; public bool MinimizeToTray {get;set;} public bool CloseToTray {get;set;} public bool StartMinimized {get;set;} public Dictionary<string,string> Aliases {get;set;}=new();
+    public static readonly string PathName=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GridMonitor","settings.json");
+    public static Settings Load(){try{return JsonSerializer.Deserialize<Settings>(File.ReadAllText(PathName))??new();}catch{return new();}}
+    public void Save(){Directory.CreateDirectory(Path.GetDirectoryName(PathName)!);var temp=PathName+".tmp";File.WriteAllText(temp,JsonSerializer.Serialize(this,new JsonSerializerOptions{WriteIndented=true}));File.Move(temp,PathName,true);}
+}
+static class Tests {
+    public static void Run(){if(MonitorCore.VramPercent(4096,8192)!=50||MonitorCore.VramPercent(8192,16384)!=50||MonitorCore.VramPercent(4096,24576) is not double p||Math.Abs(p-100d/6)>0.00001||MonitorCore.VramPercent(4096,0)!=null||MonitorCore.VramPercent(4096,double.NaN)!=null)throw new Exception("VRAM calculation failed");var readings=new[]{new Reading("cpu","x","x","x","%",24),new Reading("ram","x","x","x","%",43),new Reading("gpu","x","x","x","%",67),new Reading("gpu_temp","x","x","x","C",62),new Reading("vram","x","x","x","%",34),new Reading("cpu_clock","x","x","x","MHz",4450),new Reading("gpu_clock","x","x","x","MHz",2450)};var s=new Sample(DateTimeOffset.Now,readings,"test");void Eq(string a,string b){if(a!=b)throw new Exception($"Expected {b}, got {a}");}Eq(ArrayProtocol.Hardware(s,false),"h24,0,0,0,43,67,62,144,34,0,0,4450,2450e");Eq(ArrayProtocol.Clock(new DateTime(2026,11,30,18,10,5),false),"t2026,11,30,18,10,05,m");Eq(ArrayProtocol.Text("hello world!"),"cHELLO WORLDw");var pub=new Published();pub.Update(s,new());if(pub.Tree().Children.Length!=1)throw new Exception("Tree missing computer");pub.Update(s,new(){{"gpu","GPU Utilization"}});if(!pub.Tree().Children[0].Children.SelectMany(h=>h.Children).SelectMany(g=>g.Children).Any(n=>n.Text=="GPU Utilization"))throw new Exception("Alias missing");if(pub.Range("gpu").min!=67)throw new Exception("Range missing");pub.ResetRanges();if(pub.Range("gpu").min!=null)throw new Exception("Range reset failed");File.WriteAllText("self-test.txt","PASS: VRAM calculation, serial packets and JSON tree smoke test");}
+}
+
+static class Log {static readonly object gate=new();public static void Write(string message){try{lock(gate){var path=Path.Combine(Path.GetDirectoryName(Settings.PathName)!,"GridMonitor.log");Directory.CreateDirectory(Path.GetDirectoryName(path)!);if(File.Exists(path)&&new FileInfo(path).Length>1024*1024)File.Move(path,path+".old",true);File.AppendAllText(path,$"{DateTimeOffset.Now:O} {message}\r\n");}}catch{}}}
