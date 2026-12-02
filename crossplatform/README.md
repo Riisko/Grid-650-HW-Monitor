@@ -1,4 +1,4 @@
-# Grid Monitor 0.4.0-alpha.2 — Avalonia preview
+# Grid Monitor 0.4.0-alpha.3 — Avalonia preview
 
 Experimental shared Windows/Linux desktop UI. The legacy WinForms project remains available and is not replaced on main. Do not run both applications simultaneously: they use the same local settings, HTTP port and serial device.
 
@@ -27,3 +27,6 @@ Use ./GridMonitor --probe for a headless snapshot of sensor data, or --self-test
 
 ## Acceptance checks before merging
 Both CI packages compile and pass smoke tests; launch both UI builds on actual machines; verify correct readings and GPU capacity, compare HTTP JSON and aliases with the stable Windows build, test serial clock and hardware modes, test disconnect/reconnect, theme and resizing, and confirm clean exit and Defender behavior. CI does not validate physical GPUs, keyboards or the graphical UI. Public binary redistribution requires third-party license review.
+
+## Intel telemetry (alpha.3)
+Intel DRM devices without a native busy counter use a best-effort estimate from readable `/proc/*/fdinfo` engine counters. It measures the busiest observed engine over consecutive samples; inaccessible or short-lived clients are omitted, so it is not a device-wide utilisation measurement. The GPU status and dashboard label identify the estimate. No elevated privileges or perf security changes are required. If no comparable counters are readable the result remains unavailable. Unsupported dashboard tiles are hidden unless Show unavailable sensors is checked. Comet Lake PCI ID 8086:9b41 is identified as Intel UHD Graphics.
