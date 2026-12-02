@@ -86,7 +86,7 @@ sealed class DashboardWindow:Window {
             // GNOME without an indicator extension may not expose a tray. Keep window accessible there.
             var desktop=Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP")??"";
             if(OperatingSystem.IsLinux()&&!desktop.Contains("KDE",StringComparison.OrdinalIgnoreCase)&&!desktop.Contains("XFCE",StringComparison.OrdinalIgnoreCase)&&!desktop.Contains("Cinnamon",StringComparison.OrdinalIgnoreCase)){return;}
-            using var iconStream=new MemoryStream(Convert.FromBase64String(TrayArtwork.Png));
+            using var iconStream=new MemoryStream(TrayArtwork.Icon());
             var menu=new NativeMenu();var open=new NativeMenuItem("Open Grid Monitor");open.Click+=(_,_)=>Restore();var exit=new NativeMenuItem("Exit");exit.Click+=(_,_)=>Exit();menu.Items.Add(open);menu.Items.Add(exit);
             tray=new TrayIcon{Icon=new WindowIcon(iconStream),ToolTipText="Grid Monitor",Menu=menu,IsVisible=true};tray.Clicked+=(_,_)=>Restore();
             if(Application.Current!=null)TrayIcon.SetIcons(Application.Current,new TrayIcons{tray});
