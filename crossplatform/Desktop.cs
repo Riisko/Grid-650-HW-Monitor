@@ -38,7 +38,8 @@ sealed class DashboardWindow:Window {
     bool trayHostAvailable;
     readonly TextBlock trayInfo=new();
     readonly Grid overviewGrid=new(){ColumnDefinitions=new ColumnDefinitions("*,*"),ColumnSpacing=12,RowSpacing=12};
-    int sectionIndex;
+    readonly Grid settingsGrid=new(){ColumnSpacing=12,RowSpacing=12};
+    readonly List<Border> settingsSections=new();
     readonly List<Border> sections=new();
     bool forceExit,opened;
     string httpError="";
@@ -65,7 +66,7 @@ sealed class DashboardWindow:Window {
     static Border Panel(Control child)=>new(){BorderBrush=new SolidColorBrush(Color.FromArgb(65,128,140,155)),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(16),Child=child};
     static ScrollViewer Scroll(Control child)=>new(){Content=child,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled};
     public DashboardWindow(){
-        Title="Grid Monitor 0.4.0-alpha.5";Width=Math.Max(680,cfg.WindowWidth);Height=Math.Max(480,cfg.WindowHeight);MinWidth=650;MinHeight=450;FontSize=13;
+        Title="Grid Monitor 0.4.0-alpha.6";Width=Math.Max(680,cfg.WindowWidth);Height=Math.Max(480,cfg.WindowHeight);MinWidth=650;MinHeight=450;FontSize=13;
         port.Text=cfg.Port;custom.Text=cfg.Text;mode.SelectedItem=cfg.Mode;theme.SelectedItem=cfg.Theme;fahrenheit.IsChecked=cfg.Fahrenheit;legacy.IsChecked=cfg.LegacyClock;httpPort.Text=cfg.HttpPort.ToString();showUnavailable.IsChecked=cfg.ShowUnavailable;
         minimizeTray.IsChecked=cfg.MinimizeToTray;closeTray.IsChecked=cfg.CloseToTray;autoStart.IsChecked=cfg.StartWithWindows;startHidden.IsChecked=cfg.StartMinimized;
         aliases.Text=string.Join(Environment.NewLine,cfg.Aliases.OrderBy(x=>x.Key).Select(x=>x.Key+"="+x.Value));
@@ -73,19 +74,29 @@ sealed class DashboardWindow:Window {
         AddSection(Text("System memory",18),"System memory",new[]{("ram","RAM utilisation","%",true)},ramCapacity);
         AddSection(gpuTitle,"GPU",new[]{("gpu","GPU utilisation","%",true),("vram","VRAM utilisation","%",true),("gpu_temp","GPU temperature","°C",false),("gpu_hotspot","Hotspot","°C",false),("gpu_power","GPU power","W",false),("gpu_clock","GPU clock","MHz",false),("gpu_fan","Fan speed","RPM",false)},vramCapacity);
         AddSection(Text("Storage",18),"Storage",new[]{("disk_activity","Disk activity","%",true)},disks);
-        var settings=new StackPanel{Spacing=14,Margin=new Thickness(16)};
-        void SettingsGroup(string title,string description,params Control[] controls){var group=new StackPanel{Spacing=8};var heading=Text(title,17);heading.FontWeight=FontWeight.SemiBold;group.Children.Add(heading);group.Children.Add(new TextBlock{Text=description,Opacity=.65,TextWrapping=TextWrapping.Wrap});foreach(var c in controls)group.Children.Add(c);settings.Children.Add(Panel(group));}
+        var settings=new StackPanel{Spacing=12,Margin=new Thickness(16)};
+        var settingsTitle=Text("Settings",24);settingsTitle.FontWeight=FontWeight.SemiBold;settings.Children.Add(settingsTitle);
+        var settingsLead=Text("Configure your keyboard, integrations and desktop preferences.",12);settingsLead.Opacity=.65;settings.Children.Add(settingsLead);settings.Children.Add(settingsGrid);
+        void SettingsGroup(string title,string description,params Control[] controls){var group=new StackPanel{Spacing=8};var heading=Text(title,17);heading.FontWeight=FontWeight.SemiBold;group.Children.Add(heading);group.Children.Add(new TextBlock{Text=description,Opacity=.65,TextWrapping=TextWrapping.Wrap});foreach(var c in controls)group.Children.Add(c);var card=Panel(group);card.VerticalAlignment=VerticalAlignment.Top;settingsSections.Add(card);settingsGrid.Children.Add(card);}
         SettingsGroup("Keyboard display","Grid 650 ARRAY · 115200 baud · local serial connection",Text("Serial port"),port,Button("List serial ports",()=>error.Text=string.Join(", ",SerialPort.GetPortNames())),Text("Display mode"),mode,Text("Custom text"),custom,legacy,fahrenheit,Button("Sync clock",SyncClock));
-        SettingsGroup("Local integrations","Read-only HTTP API for System Vitals and other clients.",Text("HTTP port (restart to change)"),httpPort,Text("Sensor aliases (key=name, one per line)"),aliases);
         SettingsGroup("Desktop & startup","Choose what happens when you close or minimise the window.",minimizeTray,closeTray,autoStart,startHidden,trayInfo,Text("Appearance"),theme);
-        settings.Children.Add(Row(Button("Apply settings",Apply),Button("Exit Grid Monitor",Exit)));settings.Children.Add(error);
+        SettingsGroup("Local integrations","Read-only HTTP API for System Vitals and other clients.",Text("HTTP port (restart to change)"),httpPort);
+        SettingsGroup("Sensor aliases","Published sensor names for Stream Deck and other clients.",Text("One key=name pair per line"),aliases);
+        port.HorizontalAlignment=HorizontalAlignment.Stretch;custom.HorizontalAlignment=HorizontalAlignment.Stretch;httpPort.MaxWidth=160;httpPort.HorizontalAlignment=HorizontalAlignment.Left;httpPort.Width=120;
+        mode.HorizontalAlignment=HorizontalAlignment.Stretch;theme.HorizontalAlignment=HorizontalAlignment.Stretch;
+        var settingsPage=new DockPanel();
+        var actionBar=new StackPanel{Spacing=6,Margin=new Thickness(16,10)};
+        error.TextWrapping=TextWrapping.Wrap;error.FontSize=12;
+        actionBar.Children.Add(error);actionBar.Children.Add(Row(Button("Apply settings",Apply),Button("Exit Grid Monitor",Exit)));
+        var actionBorder=new Border{BorderBrush=new SolidColorBrush(Color.FromArgb(65,128,140,155)),BorderThickness=new Thickness(0,1,0,0),Child=actionBar};
+        DockPanel.SetDock(actionBorder,Dock.Bottom);settingsPage.Children.Add(actionBorder);settingsPage.Children.Add(Scroll(settings));
         var detailPage=new StackPanel{Spacing=8,Margin=new Thickness(12)};detailPage.Children.Add(Row(showUnavailable,Button("Reset min/max",published.ResetRanges)));detailPage.Children.Add(details);
         var nav=new StackPanel{Spacing=6,Margin=new Thickness(12)};
         var workspace=new ContentControl();
-        var pages=new Control[]{Scroll(cards),Scroll(detailPage),Scroll(settings),Scroll(diagnostics)};
+        var pages=new Control[]{Scroll(cards),Scroll(detailPage),settingsPage,Scroll(diagnostics)};
         var navNames=new[]{"Overview","Sensors","Settings","Diagnostics"};
         var buttons=new List<Button>();
-        var brand=Text("GRID",24);brand.FontWeight=FontWeight.Bold;nav.Children.Add(brand);var subtitle=Text("MONITOR  /  α5",11);subtitle.Opacity=.65;nav.Children.Add(subtitle);
+        var brand=Text("GRID",24);brand.FontWeight=FontWeight.Bold;nav.Children.Add(brand);var subtitle=Text("MONITOR  /  α6",11);subtitle.Opacity=.65;nav.Children.Add(subtitle);
         nav.Children.Add(new Border{Height=12});
         for(int i=0;i<pages.Length;i++){int index=i;var button=Button(navNames[i],()=>{workspace.Content=pages[index];for(int j=0;j<buttons.Count;j++){buttons[j].Opacity=j==index?1:.7;buttons[j].FontWeight=j==index?FontWeight.SemiBold:FontWeight.Normal;}});button.HorizontalAlignment=HorizontalAlignment.Stretch;button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Padding=new Thickness(12,9);buttons.Add(button);nav.Children.Add(button);}
         workspace.Content=pages[0];buttons[0].FontWeight=FontWeight.SemiBold;
@@ -113,7 +124,18 @@ sealed class DashboardWindow:Window {
     }
     bool CanHide()=>tray!=null&&TrayHost.Available();
     void UpdateTrayOptions(){trayHostAvailable=tray!=null&&TrayHost.Available();trayInfo.Text=trayHostAvailable?"System tray host detected. Relaunch the app to restore a hidden window.":"No system tray host detected. Normal minimise and close will be used. On GNOME, enable an AppIndicator extension.";trayInfo.Opacity=.7;}
-    void ArrangeSections(){bool wide=Bounds.Width>=980;overviewGrid.ColumnDefinitions=new ColumnDefinitions(wide?"*,*":"*");overviewGrid.RowDefinitions.Clear();int count=wide?2:sections.Count;for(int i=0;i<count;i++)overviewGrid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));for(int i=0;i<sections.Count;i++){Grid.SetRow(sections[i],wide?i/2:i);Grid.SetColumn(sections[i],wide?i%2:0);}}
+    void ArrangeSections(){
+        bool wide=Bounds.Width>=980;
+        ArrangeCards(overviewGrid,sections,wide);
+        ArrangeCards(settingsGrid,settingsSections,wide);
+    }
+    static void ArrangeCards(Grid grid,List<Border> cards,bool wide){
+        int columns=wide?2:1;
+        grid.ColumnDefinitions=new ColumnDefinitions(wide?"*,*":"*");
+        grid.RowDefinitions.Clear();
+        for(int i=0;i<(cards.Count+columns-1)/columns;i++)grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        for(int i=0;i<cards.Count;i++){Grid.SetRow(cards[i],i/columns);Grid.SetColumn(cards[i],i%columns);}
+    }
     void Restore(){if(exiting)return;Show();WindowState=WindowState.Normal;Activate();}
     public void Exit(){if(exiting)return;forceExit=true;Close();}
     void AddSection(TextBlock title,string name,(string key,string label,string unit,bool bar)[] defs,Control? extra=null){
