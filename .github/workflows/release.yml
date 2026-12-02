@@ -1,42 +1,69 @@
-name: Windows release
+name: Cross-platform release
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
-      adlx_ref:
-        description: 'AMD ADLX commit SHA or tag (empty uses ADLX_REF or pinned default)'
-        required: false
+      release_tag:
+        description: 'Existing version tag to build (e.g. v0.4.0-alpha.6)'
+        required: true
         type: string
-      publish_draft:
-        description: 'Create draft release (only when running on a version tag)'
-        type: boolean
-        default: false
 permissions:
   contents: read
+concurrency:
+  group: release-${{ inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
 jobs:
-  package:
-    runs-on: windows-2025
-    timeout-minutes: 30
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - id: tag
+        env:
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.-]+)?$ ]] || exit 1
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+  desktop:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            rid: win-x64
+          - os: ubuntu-latest
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          ref: refs/tags/${{ needs.prepare.outputs.tag }}
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
-      - name: Fetch AMD SDK
+      - name: Publish desktop
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        shell: pwsh
+        run: |
+          dotnet publish crossplatform/GridMonitor.Desktop.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o desktop-out "-p:Version=$($env:TAG.Substring(1))" "-p:Product=Grid Monitor"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Fetch AMD SDK (Windows)
+        if: runner.os == 'Windows'
         shell: pwsh
         env:
-          ADLX_REF: ${{ inputs.adlx_ref || vars.ADLX_REF || '32b5a740d42295c5dfe9026b9f52683da0f3af91' }}
+          ADLX_REF: ${{ vars.ADLX_REF || '32b5a740d42295c5dfe9026b9f52683da0f3af91' }}
         run: |
-          Write-Host "Using AMD ADLX revision $env:ADLX_REF"
           git clone --no-checkout https://github.com/GPUOpen-LibrariesAndSDKs/ADLX.git sdk/ADLX
           if ($LASTEXITCODE) { throw 'SDK clone failed' }
           git -C sdk/ADLX checkout --detach $env:ADLX_REF
           if ($LASTEXITCODE) { throw 'SDK checkout failed' }
-          git -C sdk/ADLX rev-parse HEAD | Set-Content adlx-commit.txt
-      - name: Build x64
+      - name: Build Windows ADLX bridge
+        if: runner.os == 'Windows'
         shell: cmd
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%i"
@@ -44,45 +71,108 @@ jobs:
           call "%VSROOT%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
           if errorlevel 1 exit /b 1
           powershell -NoProfile -File build.ps1
-      - name: Smoke test
+          if errorlevel 1 exit /b 1
+          copy publish\GridAdlx.dll desktop-out\GridAdlx.dll
+      - name: Windows smoke test
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Push-Location publish
+          Push-Location desktop-out
           $p = Start-Process ./GridMonitor.exe -ArgumentList '--self-test' -Wait -PassThru
-          if ($p.ExitCode -ne 0 -or !(Test-Path self-test.txt)) { throw 'Self-test failed' }
+          if ($p.ExitCode -ne 0 -or !(Test-Path self-test.txt)) { throw 'Smoke test failed' }
           Get-Content self-test.txt
           Remove-Item self-test.txt
           Pop-Location
-      - name: Package
+          Copy-Item LICENSE,THIRD-PARTY-NOTICES.md,crossplatform/README.md desktop-out/
+
+      - name: Linux smoke test and probe
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cd desktop-out
+          ./GridMonitor --self-test
+          test -s self-test.txt
+          cat self-test.txt
+          rm self-test.txt
+          ./GridMonitor --probe
+          cd ..
+          cp LICENSE THIRD-PARTY-NOTICES.md crossplatform/README.md desktop-out/
+
+      - name: Upload executable for SignPath
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
+        id: unsigned
+        uses: actions/upload-artifact@v6
+        with:
+          name: signpath-unsigned-executable
+          path: desktop-out/GridMonitor.exe
+          if-no-files-found: error
+      - name: Submit for signing
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+      - name: Verify and replace signed executable
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true'
         shell: pwsh
         run: |
-          if (!(Test-Path publish/GridMonitor.exe) -or !(Test-Path publish/GridAdlx.dll)) { throw 'Missing executable or GPU bridge' }
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item LICENSE,README.md,THIRD-PARTY-NOTICES.md,adlx-commit.txt publish/
-          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { "build-$env:GITHUB_RUN_NUMBER" }
-          if ($version -notmatch '^[A-Za-z0-9._-]+$') { throw 'Invalid version name' }
-          $zip = "GridMonitor-$version-win-x64.zip"
-          Compress-Archive -Path publish/* -DestinationPath "dist/$zip"
-          $hash = (Get-FileHash "dist/$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $zip" | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+          $files = @(Get-ChildItem signed -Recurse -File -Filter GridMonitor.exe)
+          if ($files.Count -ne 1) { throw 'Expected exactly one signed executable' }
+          $sig = Get-AuthenticodeSignature $files[0].FullName
+          if ($sig.Status -ne 'Valid') { throw "Invalid Authenticode signature: $($sig.Status)" }
+          Copy-Item $files[0].FullName desktop-out/GridMonitor.exe -Force
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          SIGNING: ${{ vars.SIGNPATH_ENABLED }}
+        run: |
+          $status = if ($env:SIGNING -eq 'true') { 'GridMonitor.exe: Authenticode verified; GridAdlx.dll is not signed by this project.' } else { 'Unsigned preview build.' }
+          $status | Set-Content desktop-out/SIGNING.txt
+          Compress-Archive desktop-out/* "GridMonitor-$env:TAG-win-x64.zip"
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: tar -czf "GridMonitor-$TAG-linux-x64.tar.gz" -C desktop-out .
       - uses: actions/upload-artifact@v6
         with:
-          name: GridMonitor-win-x64
-          path: dist/
+          name: release-${{ matrix.rid }}
+          path: GridMonitor-*
           if-no-files-found: error
-  draft-release:
-    needs: package
-    if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.publish_draft)
+  release:
+    needs: [prepare, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v7
         with:
-          name: GridMonitor-win-x64
+          pattern: release-*
           path: dist
-      - name: Create draft release
+          merge-multiple: true
+      - name: Attach packages to release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --draft --generate-notes --title "Grid Monitor $GITHUB_REF_NAME"
+          TAG: ${{ needs.prepare.outputs.tag }}
+          SIGNING: ${{ vars.SIGNPATH_ENABLED }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum "GridMonitor-$TAG-win-x64.zip" "GridMonitor-$TAG-linux-x64.tar.gz" > SHA256SUMS.txt
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "GridMonitor-$TAG-win-x64.zip" "GridMonitor-$TAG-linux-x64.tar.gz" SHA256SUMS.txt
+          else
+            note="Windows executable unsigned; SmartScreen may warn."
+            if [[ "$SIGNING" == true ]]; then note="GridMonitor.exe signed and verified; native AMD bridge not signed by this project."; fi
+            gh release create "$TAG" "GridMonitor-$TAG-win-x64.zip" "GridMonitor-$TAG-linux-x64.tar.gz" SHA256SUMS.txt --verify-tag --draft --title "Grid Monitor $TAG" --generate-notes --notes "$note. See repository Code signing policy."
+          fi
