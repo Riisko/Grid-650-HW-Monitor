@@ -12,3 +12,10 @@ sdk/
 *.log
 settings*.json
 self-test.txt
+
+desktop-out/
+dist/
+signed/
+GridMonitor-*.zip
+GridMonitor-*.tar.gz
+adlx-commit.txt

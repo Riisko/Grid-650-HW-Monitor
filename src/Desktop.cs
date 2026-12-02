@@ -66,7 +66,7 @@ sealed class DashboardWindow:Window {
     static Border Panel(Control child)=>new(){BorderBrush=new SolidColorBrush(Color.FromArgb(65,128,140,155)),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(16),Child=child};
     static ScrollViewer Scroll(Control child)=>new(){Content=child,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled};
     public DashboardWindow(){
-        Title="Grid Monitor 0.4.0-alpha.6";Width=Math.Max(680,cfg.WindowWidth);Height=Math.Max(480,cfg.WindowHeight);MinWidth=650;MinHeight=450;FontSize=13;
+        Title="Grid Monitor "+AppVersion.Display;Width=Math.Max(680,cfg.WindowWidth);Height=Math.Max(480,cfg.WindowHeight);MinWidth=650;MinHeight=450;FontSize=13;
         port.Text=cfg.Port;custom.Text=cfg.Text;mode.SelectedItem=cfg.Mode;theme.SelectedItem=cfg.Theme;fahrenheit.IsChecked=cfg.Fahrenheit;legacy.IsChecked=cfg.LegacyClock;httpPort.Text=cfg.HttpPort.ToString();showUnavailable.IsChecked=cfg.ShowUnavailable;
         minimizeTray.IsChecked=cfg.MinimizeToTray;closeTray.IsChecked=cfg.CloseToTray;autoStart.IsChecked=cfg.StartWithWindows;startHidden.IsChecked=cfg.StartMinimized;
         aliases.Text=string.Join(Environment.NewLine,cfg.Aliases.OrderBy(x=>x.Key).Select(x=>x.Key+"="+x.Value));
@@ -96,7 +96,7 @@ sealed class DashboardWindow:Window {
         var pages=new Control[]{Scroll(cards),Scroll(detailPage),settingsPage,Scroll(diagnostics)};
         var navNames=new[]{"Overview","Sensors","Settings","Diagnostics"};
         var buttons=new List<Button>();
-        var brand=Text("GRID",24);brand.FontWeight=FontWeight.Bold;nav.Children.Add(brand);var subtitle=Text("MONITOR  /  α6",11);subtitle.Opacity=.65;nav.Children.Add(subtitle);
+        var brand=Text("GRID",24);brand.FontWeight=FontWeight.Bold;nav.Children.Add(brand);var subtitle=Text("MONITOR  /  "+AppVersion.Display,11);subtitle.Opacity=.65;nav.Children.Add(subtitle);
         nav.Children.Add(new Border{Height=12});
         for(int i=0;i<pages.Length;i++){int index=i;var button=Button(navNames[i],()=>{workspace.Content=pages[index];for(int j=0;j<buttons.Count;j++){buttons[j].Opacity=j==index?1:.7;buttons[j].FontWeight=j==index?FontWeight.SemiBold:FontWeight.Normal;}});button.HorizontalAlignment=HorizontalAlignment.Stretch;button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Padding=new Thickness(12,9);buttons.Add(button);nav.Children.Add(button);}
         workspace.Content=pages[0];buttons[0].FontWeight=FontWeight.SemiBold;

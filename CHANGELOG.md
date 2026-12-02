@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — Unreleased
+- Avalonia is the sole desktop UI for Windows and Linux; retire legacy WinForms project.
+- Responsive overview/settings, supported-only sensors, multi-vendor telemetry, tray and startup.
+- Consolidate source under src/, split native ADLX and desktop builds, use shared Windows/Linux CI.
+- Versioned portable releases with checksums and optional SignPath integration (approval pending).
+- Preserve settings, HTTP and ARRAY protocol; cleanup CI validation pending.
+
 ## 0.3.1 — Community preview
 - Discover AMD GPU model and VRAM capacity through ADLX; prefer discrete adapters, then larger capacity.
 - Read CPU model from Windows; dynamic dashboard titles.
