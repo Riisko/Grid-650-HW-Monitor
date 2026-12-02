@@ -1,9 +1,9 @@
-# Grid Monitor 0.4.0-alpha.1 — Avalonia preview
+# Grid Monitor 0.4.0-alpha.2 — Avalonia preview
 
 Experimental shared Windows/Linux desktop UI. The legacy WinForms project remains available and is not replaced on main. Do not run both applications simultaneously: they use the same local settings, HTTP port and serial device.
 
 ## Windows
-Use the Windows x64 artifact from the Avalonia cross-platform preview Actions workflow. Extract all files and launch GridMonitor.exe. An AMD display driver with ADLX support is needed for GPU telemetry. Alternatively, in an x64 Visual Studio developer prompt, build the existing native bridge with the root build.ps1, then publish the desktop project:
+Use the Windows x64 artifact from the Avalonia cross-platform preview Actions workflow. Extract all files and launch GridMonitor.exe. AMD ADLX is preferred on Windows; NVIDIA telemetry falls back to nvidia-smi if installed. Windows Intel telemetry is not implemented yet. Alternatively, in an x64 Visual Studio developer prompt, build the existing native bridge with the root build.ps1, then publish the desktop project:
 
 ```powershell
 dotnet publish crossplatform/GridMonitor.Desktop.csproj -c Release -r win-x64 --self-contained true -o desktop-out
@@ -11,7 +11,7 @@ Copy-Item publish/GridAdlx.dll desktop-out/
 ```
 
 ## Linux
-Download the Linux x64 tar.gz from the same workflow, extract to a directory, and run ./GridMonitor from a desktop session (X11 or XWayland as supported by Avalonia). Standard native desktop dependencies must be installed, including libX11, libXrandr, libXi, libXcursor, libICE, libSM and fontconfig. No AMD SDK is needed. The installed amdgpu driver must expose the sysfs readings. Serial port permissions are distro-specific; on Debian/Ubuntu the dialout group is commonly used (log out and back in after a membership change). Do not run the app as root to bypass permissions.
+Download the Linux x64 tar.gz from the same workflow, extract to a directory, and run ./GridMonitor from a desktop session (X11 or XWayland as supported by Avalonia). Standard native desktop dependencies must be installed, including libX11, libXrandr, libXi, libXcursor, libICE, libSM and fontconfig. No AMD SDK is needed. The installed GPU driver must expose DRM/sysfs readings or NVIDIA nvidia-smi. Serial port permissions are distro-specific; on Debian/Ubuntu the dialout group is commonly used (log out and back in after a membership change). Do not run the app as root to bypass permissions.
 
 Local build: dotnet publish crossplatform/GridMonitor.Desktop.csproj -c Release -r linux-x64 --self-contained true -o desktop-out
 
@@ -20,9 +20,9 @@ Use ./GridMonitor --probe for a headless snapshot of sensor data, or --self-test
 ## Features and limits
 - Shared Avalonia dashboard, detailed current/min/max sensors, aliases, appearance, serial settings and diagnostics.
 - Same Windows ADLX backend, serial protocol and loopback HTTP JSON endpoints as the legacy app.
-- Linux reads CPU and RAM from procfs, frequency and k10temp CPU temperature from sysfs, mounted disk space via .NET, and AMDGPU metrics via DRM/hwmon. GPU selection uses the largest reported VRAM; its PCI device ID is displayed, not a marketing name. Linux disk activity is not yet implemented; CPU power and voltage remain unavailable. Linux CPU temperature is displayed and published over HTTP; the existing ARRAY packet still uses zero CPU temperature/power/voltage placeholders.
+- Linux reads CPU and RAM from procfs, frequency and k10temp/coretemp CPU temperature from sysfs, mounted disk space via .NET, and AMDGPU metrics via DRM/hwmon. GPU selection uses the largest reported VRAM; its PCI device ID is displayed, not a marketing name. Linux disk activity is not yet implemented; CPU power and voltage remain unavailable. Linux CPU temperature is displayed and published over HTTP; the existing ARRAY packet still uses zero CPU temperature/power/voltage placeholders.
 - Tray, single-instance activation, startup registration and window-position restoration are not yet ported; closing the window exits. Do not enable the old app's Windows startup entry while testing. Settings are shared with the legacy application; back them up first.
-- Hardware modes need the required CPU/RAM/GPU/VRAM/temperature values before transmitting. On non-AMD systems use clock or text mode; NVIDIA/Intel GPU support is not implemented.
+- Hardware mode now requires CPU/RAM only; unavailable GPU fields are zero placeholders on the ARRAY wire, not actual readings. Linux Intel DRM detection and clock telemetry are supported where exposed; integrated GPU dedicated VRAM, utilisation and temperature may be unavailable. NVIDIA uses nvidia-smi on both platforms if installed and accessible. AMD remains supported. GPU selection is automatic; no manual selection yet.
 - HTTP port changes take effect after restart. The server is loopback-only.
 
 ## Acceptance checks before merging
