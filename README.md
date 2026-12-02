@@ -50,7 +50,7 @@ AMD monitoring was tested on Ryzen 9 5900X / Radeon RX 7900 XTX; the Linux UI, C
 
 ## Download and run
 
-Use [Releases](https://github.com/Riisko/Grid-650-HW-Monitor/releases) for published packages when available, or [Avalonia desktop builds](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/avalonia.yml) for CI preview artifacts. Select a successful run and download the Windows x64 or Linux x64 artifact. The Actions artifact is an outer archive containing the actual application package. GitHub's automatic source archives are not executables. The separate legacy Windows release workflow builds WinForms, not Avalonia.
+Use [Releases](https://github.com/Riisko/Grid-650-HW-Monitor/releases) for published packages when available, or [Avalonia desktop builds](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/avalonia.yml) for CI preview artifacts. Select a successful run and download the Windows x64 or Linux x64 artifact. The Actions artifact is an outer archive containing the actual application package. GitHub's automatic source archives are not executables. The Cross-platform release workflow (PR #5) replaces the legacy WinForms release build and attaches both Avalonia packages and SHA-256 checksums to versioned GitHub releases.
 
 - **Windows:** extract the entire application ZIP and launch `GridMonitor.exe`. No .NET SDK or compiler needed for self-contained builds.
 - **Linux:** extract the application tar.gz and run `./GridMonitor` in a desktop session. Native desktop libraries are required; see the [desktop guide](crossplatform/README.md).
@@ -83,11 +83,11 @@ See [cross-platform build instructions](crossplatform/README.md) for .NET 10, AM
 
 CI builds and smoke-tests Windows and Linux packages. Hosted runners cannot validate physical GPUs, keyboards or tray behavior. See [Actions](https://github.com/Riisko/Grid-650-HW-Monitor/actions).
 
-## Code signing and Windows security
+## Code signing policy
 
 Current Windows builds are unsigned. Windows may display SmartScreen reputation warnings for downloaded binaries. A warning is not evidence that a file is safe or malicious. Do not disable Defender or SmartScreen. Download only from this repository, verify release checksums when supplied, and check Windows Security protection history for actual malware detections. Report suspected false positives through [Microsoft's file submission portal](https://www.microsoft.com/en-us/wdsi/filesubmission).
 
-Trusted signing is being evaluated; no signing provider or certificate is currently configured. See [Microsoft's signing guidance](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options).
+Trusted signing is being evaluated; no signing provider or certificate is currently configured. See the [proposed code signing policy and SignPath onboarding guide](docs/CODE-SIGNING.md), introduced in PR #5, and [Microsoft's signing guidance](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options).
 
 ## License and contributing
 
