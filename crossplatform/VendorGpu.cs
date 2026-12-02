@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 namespace GridMonitor;
 
 sealed class VendorGpu {
+    readonly IntelTelemetry intel=new();
     string? nvidiaName;
     DateTime nextNvidia;
     double?[]? nv;
@@ -47,14 +48,18 @@ sealed class VendorGpu {
         var name=(vendor=="0x8086"?"Intel GPU":vendor=="0x1002"?"AMD GPU":"NVIDIA GPU")+" "+id;
         var hw=Dirs(Path.Combine(dev,"hwmon")).FirstOrDefault();
         double? D(string n)=>N(Path.Combine(dev,n));double? H(string n)=>hw==null?null:N(Path.Combine(hw,n));
-        var busy=D("gpu_busy_percent");var clock=H("freq1_input")/1000000;
+        var busy=D("gpu_busy_percent"); bool estimated=false;var clock=H("freq1_input")/1000000;
         if(vendor=="0x8086"){
+            if(id.Equals("0x9b41",StringComparison.OrdinalIgnoreCase))name="Intel UHD Graphics (Comet Lake)";
+            if(!busy.HasValue){
+                try{var pci=Path.GetFileName(Directory.ResolveLinkTarget(dev,true)?.FullName??"");if(!string.IsNullOrEmpty(pci)){busy=intel.Poll(pci);estimated=busy.HasValue;}}catch(IOException){}catch(UnauthorizedAccessException){}
+            }
             clock=First(N(Path.Combine(card,"gt_act_freq_mhz")),N(Path.Combine(card,"gt_cur_freq_mhz")),N(Path.Combine(dev,"gt_act_freq_mhz")),N(Path.Combine(dev,"gt_cur_freq_mhz")),N(Path.Combine(card,"gt/gt0/rps_act_freq_mhz")),N(Path.Combine(dev,"tile0/gt0/freq0/act_freq")),clock);
         }
         var used=D("mem_info_vram_used")/1048576;var total=D("mem_info_vram_total")/1048576;
         var temp=H("temp1_input")/1000;var hot=vendor=="0x1002"?H("temp2_input")/1000:null;var power=First(H("power1_average"),H("power1_input"))/1000000;var fan=H("fan1_input");
         var available=new[]{busy,clock,temp,total,power}.Any(x=>x.HasValue);
-        return Result(name,available?(busy.HasValue?"GPU connected":"GPU detected (partial telemetry)"):"GPU detected (telemetry unavailable)",busy,temp,hot,used,total,clock,power,fan);
+        return Result(name,estimated?"Intel GPU: readable-client utilisation estimate":available?(busy.HasValue?"GPU connected":"GPU detected (partial telemetry)"):"GPU detected (telemetry unavailable)",busy,temp,hot,used,total,clock,power,fan);
     }
     public Sample? PollWindowsNvidia(){ReadNvidia();return nv!=null?Nvidia():null;}
 }
