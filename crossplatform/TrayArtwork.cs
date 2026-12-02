@@ -2,6 +2,7 @@
 namespace GridMonitor;
 static class TrayArtwork {
     public static byte[] Icon(){
+        if(!OperatingSystem.IsWindows())return Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAzElEQVR4nGNgGAUjHTBiE3QIzf5PC8sOrJ6KYR+KAK0sxucQJnpYiA/AHUAv36PbNeAhwEKqBsUWeTj7fs1Dih0w4CFAkgNgvof5HDk06OIAZMupBYh2ALpvqRUKJIUAtX3PwIAjFxDrq/s1DzHU4tOLzQNUyQWURAPWECA3qNFzCTGA4hBAT4ykOn5oFUS4ACW5Y3AmQlIBVUIAW3OJVmBQtYgGV6OUFIDuSHKjcHBGATZAarQQGyJEhQA5aYJYPUQ5gJz4pWe2pggAAO1rSnblRQUXAAAAAElFTkSuQmCC");
         // Uncompressed 32-bit ICO, with a transparent background and monitor glyph.
         using var stream=new MemoryStream();using var w=new BinaryWriter(stream);
         const int size=32,maskBytes=128,imageBytes=40+size*size*4+maskBytes;
