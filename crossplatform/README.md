@@ -1,4 +1,4 @@
-# Grid Monitor 0.4.0-alpha.5 — Avalonia preview
+# Grid Monitor 0.4.0-alpha.6 — Avalonia preview
 
 Experimental shared Windows/Linux desktop UI. The legacy WinForms project remains available and is not replaced on main. Do not run both applications simultaneously: they use the same local settings, HTTP port and serial device.
 
@@ -36,3 +36,6 @@ Enable tray and startup options in ARRAY / settings and press Apply. Test minimi
 
 ## Alpha.5 desktop refresh
 Sidebar navigation, responsive two-column overview at wider sizes, compact hardware cards and grouped settings. Linux uses a PNG tray glyph and queries the session bus with gdbus instead of filtering by desktop name. A registered host does not guarantee that the panel actually displays the icon; launching a second instance restores the window. If no host is found the app stays accessible through normal window controls. Install/enable a compatible AppIndicator extension only if needed. No new managed dependencies. Tray and layout need physical desktop testing.
+
+## Alpha.6 settings layout
+Settings now shares the overview responsive card arrangement: two columns at window widths of 980 logical pixels or more, one column below. Keyboard display and Desktop & startup occupy the first row; Local integrations and Sensor aliases occupy the second. Apply, Exit and feedback remain visible in a fixed bottom bar. Tray and monitoring behavior are unchanged. Test resizing and saving settings on both desktop platforms.
