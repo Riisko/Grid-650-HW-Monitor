@@ -39,3 +39,6 @@ Sidebar navigation, responsive two-column overview at wider sizes, compact hardw
 
 ## Alpha.6 settings layout
 Settings now shares the overview responsive card arrangement: two columns at window widths of 980 logical pixels or more, one column below. Keyboard display and Desktop & startup occupy the first row; Local integrations and Sensor aliases occupy the second. Apply, Exit and feedback remain visible in a fixed bottom bar. Tray and monitoring behavior are unchanged. Test resizing and saving settings on both desktop platforms.
+
+## Official release packages
+Use the [Releases page](https://github.com/Riisko/Grid-650-HW-Monitor/releases) for versioned Windows and Linux packages and SHA256SUMS.txt. The Cross-platform release workflow builds both Avalonia targets from an existing version tag and attaches the assets to that release, creating a draft if needed. Preview builds remain available through Actions. See the [Code signing policy](../docs/CODE-SIGNING.md) for signing status and maintainer setup.
