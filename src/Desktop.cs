@@ -70,8 +70,8 @@ sealed class DashboardWindow:Window {
         port.Text=cfg.Port;custom.Text=cfg.Text;mode.SelectedItem=cfg.Mode;theme.SelectedItem=cfg.Theme;fahrenheit.IsChecked=cfg.Fahrenheit;legacy.IsChecked=cfg.LegacyClock;httpPort.Text=cfg.HttpPort.ToString();showUnavailable.IsChecked=cfg.ShowUnavailable;
         minimizeTray.IsChecked=cfg.MinimizeToTray;closeTray.IsChecked=cfg.CloseToTray;autoStart.IsChecked=cfg.StartWithWindows;startHidden.IsChecked=cfg.StartMinimized;
         aliases.Text=string.Join(Environment.NewLine,cfg.Aliases.OrderBy(x=>x.Key).Select(x=>x.Key+"="+x.Value));
-        AddSection(cpuTitle,"CPU",new[]{("cpu","CPU utilisation","%",true),("cpu_clock","CPU frequency","MHz",false),("cpu_temp","CPU temperature","°C",false)});
-        AddSection(Text("System memory",18),"System memory",new[]{("ram","RAM utilisation","%",true)},ramCapacity);
+        AddSection(cpuTitle,"CPU",new[]{("cpu","CPU utilisation","%",true),("cpu_clock","CPU frequency","MHz",false),("cpu_temp","CPU temperature","°C",false),("cpu_power","CPU package power","W",false)});
+        AddSection(Text("System memory",18),"System memory",new[]{("ram","RAM utilisation","%",true),("ram_speed","Configured RAM speed","MT/s",false),("ram_clock","RAM clock","MHz",false)},ramCapacity);
         AddSection(gpuTitle,"GPU",new[]{("gpu","GPU utilisation","%",true),("vram","VRAM utilisation","%",true),("gpu_temp","GPU temperature","°C",false),("gpu_hotspot","Hotspot","°C",false),("gpu_power","GPU power","W",false),("gpu_clock","GPU clock","MHz",false),("gpu_fan","Fan speed","RPM",false)},vramCapacity);
         AddSection(Text("Storage",18),"Storage",new[]{("disk_activity","Disk activity","%",true)},disks);
         var settings=new StackPanel{Spacing=12,Margin=new Thickness(16)};
