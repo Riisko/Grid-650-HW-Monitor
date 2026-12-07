@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — CPU and memory telemetry
+- Configured RAM transfer rate from SMBIOS on Windows and readable Linux firmware tables.
+- Optional Windows HWiNFO gadget registry integration for CPU temperature, package power and memory clock.
+- Linux package power from readable RAPL energy counters; dashboard and API integration.
+- No new privileged driver, dependency package or ARRAY packet changes.
+
 ## 0.4.0 — Unreleased
 - Avalonia is the sole desktop UI for Windows and Linux; retire legacy WinForms project.
 - Responsive overview/settings, supported-only sensors, multi-vendor telemetry, tray and startup.
