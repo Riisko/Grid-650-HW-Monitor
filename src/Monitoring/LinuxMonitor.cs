@@ -6,9 +6,11 @@ namespace GridMonitor;
 sealed class LinuxMonitor : IDisposable {
     readonly string proc, sys;
     readonly VendorGpu gpuBackend=new();
+    readonly LinuxCpuPower cpuPower=new();
+    readonly double? memoryRate;
     long previousTotal, previousIdle;
     bool primed;
-    public LinuxMonitor(string proc="/proc", string sys="/sys"){this.proc=proc;this.sys=sys;}
+    public LinuxMonitor(string proc="/proc", string sys="/sys"){this.proc=proc;this.sys=sys;memoryRate=MemorySpeed.Linux(sys);}
     static string? Read(string p){try{return File.ReadAllText(p).Trim();}catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}}
     static double? Number(string p)=>double.TryParse(Read(p),NumberStyles.Float,CultureInfo.InvariantCulture,out var n)&&double.IsFinite(n)?n:null;
     static string[] Dirs(string p,string pattern="*"){try{return Directory.GetDirectories(p,pattern);}catch(IOException){return [];}catch(UnauthorizedAccessException){return [];}}
@@ -28,6 +30,9 @@ sealed class LinuxMonitor : IDisposable {
         var preferred=temps.Where(t=>t.label.StartsWith("Package id")||t.label=="Tdie").ToArray();
         if(preferred.Length==0)preferred=temps;
         Add("cpu_temp",cpu,"Temperatures","CPU Temperature","°C",preferred.Select(t=>Number(t.path)/1000).Where(t=>t.HasValue).DefaultIfEmpty(null).Max());
+        Add("cpu_power",cpu,"Powers","CPU Package Power (RAPL)","W",cpuPower.Poll(sys));
+        Add("ram_speed","Generic Memory","Clocks","Configured Memory Speed","MT/s",memoryRate);
+        Add("ram_clock","Generic Memory","Clocks","Memory Clock","MHz",null);
         var mem=new Dictionary<string,double>();
         foreach(var l in (Read(Path.Combine(proc,"meminfo"))??"").Split('\n')){var w=Words(l);if(w.Length>=2&&double.TryParse(w[1],NumberStyles.Float,CultureInfo.InvariantCulture,out var x))mem[w[0].TrimEnd(':')]=x;}
         double? totalRam=mem.TryGetValue("MemTotal",out var mt)&&mt>0?mt:null;
