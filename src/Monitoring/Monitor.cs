@@ -25,6 +25,7 @@ sealed class MonitorCore : IDisposable {
     internal static double? VramPercent(double used,double total)=>double.IsFinite(used)&&used>=0&&double.IsFinite(total)&&total>0?100*used/total:null;
     long lastIdle,lastTotal; bool cpuPrimed, gpuReady; DateTime retry; string gpuStatus="Not initialized";
     PerformanceCounter? diskCounter;
+    readonly PawnCpuSensors pawnCpu=new();
     readonly double? configuredMemoryRate=MemorySpeed.Windows();
     public Sample Poll(){
         var r=new List<Reading>();
@@ -34,11 +35,12 @@ sealed class MonitorCore : IDisposable {
         Add("cpu",cpu,"Load","CPU Total","%",load);
         double? clock=null; try { var b=new byte[Environment.ProcessorCount*24]; if(CallNtPowerInformation(11,IntPtr.Zero,0,b,(uint)b.Length)==0) clock=Enumerable.Range(0,Environment.ProcessorCount).Average(i=>(double)BitConverter.ToUInt32(b,i*24+8)); } catch { }
         Add("cpu_clock",cpu,"Clocks","CPU Clock","MHz",clock);
-        var extra=WindowsCpuSensors.Read();
-        Add("cpu_temp",cpu,"Temperatures","CPU Temperature (HWiNFO)","°C",extra.temperature);
-        Add("cpu_power",cpu,"Powers","CPU Package Power (HWiNFO)","W",extra.power);
+        var native=pawnCpu.Poll();
+        var extra=native.temperature.HasValue&&native.power.HasValue&&native.ramClock.HasValue?(temperature:(double?)null,power:(double?)null,ramClock:(double?)null):WindowsCpuSensors.Read();
+        Add("cpu_temp",cpu,"Temperatures",native.temperature.HasValue?"CPU Temperature (PawnIO)":"CPU Temperature (HWiNFO)","°C",native.temperature??extra.temperature);
+        Add("cpu_power",cpu,"Powers",native.power.HasValue?"CPU Package Power (PawnIO)":"CPU Package Power (HWiNFO)","W",native.power??extra.power);
         Add("ram_speed","Generic Memory","Clocks","Configured Memory Speed","MT/s",configuredMemoryRate);
-        Add("ram_clock","Generic Memory","Clocks","Memory Clock (HWiNFO)","MHz",extra.ramClock);
+        Add("ram_clock","Generic Memory","Clocks",native.ramClock.HasValue?"Memory Clock (PawnIO)":"Memory Clock (HWiNFO)","MHz",native.ramClock??extra.ramClock);
         var m=new Memory{Size=(uint)Marshal.SizeOf<Memory>()}; bool ok=GlobalMemoryStatusEx(ref m)&&m.Total>0;
         Add("ram","Generic Memory","Load","Memory","%",ok?100d*(m.Total-m.Available)/m.Total:null);
         Add("ram_used","Generic Memory","Data","Used Memory","GB",ok?(m.Total-m.Available)/1073741824d:null);
@@ -57,7 +59,7 @@ sealed class MonitorCore : IDisposable {
         Add("gpu_clock",gpu,"Clocks","GPU Clock","MHz",v[4]); Add("gpu_power",gpu,"Powers",double.IsFinite(v[5])?"GPU Power":"GPU Power (Board)","W",double.IsFinite(v[5])?v[5]:v[7]); Add("gpu_fan",gpu,"Fans","GPU Fan","RPM",v[6]); Add("gpu_board_power",gpu,"Powers","GPU Board Power","W",v[7]); Add("gpu_chip_power",gpu,"Powers","GPU Chip Power","W",v[5]);
         return new(DateTimeOffset.Now,r.ToArray(),gpuStatus);
     }
-    public void Dispose(){diskCounter?.Dispose();try{gm_close();}catch(Exception e) when(e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException){}}
+    public void Dispose(){pawnCpu.Dispose();diskCounter?.Dispose();try{gm_close();}catch(Exception e) when(e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException){}}
 }
 static class ArrayProtocol {
     static string N(double? v)=>Math.Round(v??0,MidpointRounding.AwayFromZero).ToString(CultureInfo.InvariantCulture);
