@@ -34,11 +34,10 @@ sealed class MonitorCore : IDisposable {
         Add("cpu",cpu,"Load","CPU Total","%",load);
         double? clock=null; try { var b=new byte[Environment.ProcessorCount*24]; if(CallNtPowerInformation(11,IntPtr.Zero,0,b,(uint)b.Length)==0) clock=Enumerable.Range(0,Environment.ProcessorCount).Average(i=>(double)BitConverter.ToUInt32(b,i*24+8)); } catch { }
         Add("cpu_clock",cpu,"Clocks","CPU Clock","MHz",clock);
-        var extra=WindowsCpuSensors.Read();
-        Add("cpu_temp",cpu,"Temperatures","CPU Temperature (HWiNFO)","°C",extra.temperature);
-        Add("cpu_power",cpu,"Powers","CPU Package Power (HWiNFO)","W",extra.power);
+        Add("cpu_temp",cpu,"Temperatures","CPU Temperature","°C",null);
+        Add("cpu_power",cpu,"Powers","CPU Package Power","W",null);
         Add("ram_speed","Generic Memory","Clocks","Configured Memory Speed","MT/s",configuredMemoryRate);
-        Add("ram_clock","Generic Memory","Clocks","Memory Clock (HWiNFO)","MHz",extra.ramClock);
+        Add("ram_clock","Generic Memory","Clocks","Memory Clock","MHz",null);
         var m=new Memory{Size=(uint)Marshal.SizeOf<Memory>()}; bool ok=GlobalMemoryStatusEx(ref m)&&m.Total>0;
         Add("ram","Generic Memory","Load","Memory","%",ok?100d*(m.Total-m.Available)/m.Total:null);
         Add("ram_used","Generic Memory","Data","Used Memory","GB",ok?(m.Total-m.Available)/1073741824d:null);

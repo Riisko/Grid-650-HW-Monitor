@@ -5,11 +5,11 @@
 
 A lightweight Windows and Linux hardware monitor with Grid 650 ARRAY keyboard support and a local HTTP API compatible with Stream Deck System Vitals. No additional kernel drivers or cloud service required.
 
-**Avalonia desktop for Windows and Linux.** The alpha.6 desktop was tested by the maintainer on Windows and Bazzite Linux; the 0.4.0 cleanup is pending CI validation.
+**Version 0.4.5 — Avalonia desktop for Windows and Linux.**
 
 ## Screenshots
 
-Grid Monitor v0.4.0-alpha.6 running on Windows with a Ryzen 9 5900X and Radeon RX 7900 XTX.
+Earlier Grid Monitor dashboard screenshots captured on Windows with a Ryzen 9 5900X and Radeon RX 7900 XTX.
 
 ### System overview
 
@@ -43,10 +43,10 @@ Grid Monitor v0.4.0-alpha.6 running on Windows with a Ryzen 9 5900X and Radeon R
 | AMD Radeon | ADLX with existing AMD display driver | AMDGPU sysfs/hwmon |
 | NVIDIA | nvidia-smi, if available | nvidia-smi, if available |
 | Intel graphics | Not implemented | DRM discovery and clock; best-effort readable-client utilisation estimate |
-| CPU temperature | Optional HWiNFO gadget integration | coretemp/k10temp where exposed |
-| CPU package power | Optional HWiNFO gadget integration | Readable RAPL energy counters |
+| CPU temperature | Unavailable through supported native APIs | coretemp/k10temp where exposed |
+| CPU package power | Unavailable through supported native APIs | Readable RAPL energy counters |
 | RAM configured transfer rate | SMBIOS firmware | SMBIOS when readable |
-| RAM live clock | Optional HWiNFO gadget integration | Not implemented |
+| RAM live clock | Unavailable through supported native APIs | Not implemented |
 | Disk activity | Windows counters | Not implemented |
 
 AMD monitoring was tested on Ryzen 9 5900X / Radeon RX 7900 XTX; the Linux UI, CPU temperature and Intel GPU clock were tested on Bazzite with an i7-10610U. NVIDIA and other configurations still need hardware validation. Integrated graphics may not report dedicated VRAM, fan or temperature. Missing readings remain unavailable in the API, rather than fabricated. Some Linux mounts may report misleading capacity (image-based distributions); filesystem filtering remains pending.
@@ -62,7 +62,7 @@ Exit older Grid Monitor or OHM instances before starting a new build to free the
 
 ## CPU temperature, power and RAM speed
 
-Windows reads configured RAM speed directly from SMBIOS firmware (MT/s, not a live clock). For live CPU temperature, package power and RAM clock, optionally run [HWiNFO](https://www.hwinfo.com/) separately in sensors mode, enable its Gadget feature and report CPU (Tctl/Tdie) or CPU Package, CPU Package Power and Memory Clock in Gadget. Use English sensor labels and Celsius. Grid Monitor reads the current user's gadget registry values; it installs no driver and does not bundle HWiNFO. Check HWiNFO licensing for your use. Registry values can be stale if HWiNFO remains running but stops updating; verify against its Sensors window. Linux package power requires readable package RAPL counters, and configured RAM speed requires readable SMBIOS tables. No privilege changes are performed. Unsupported readings remain unavailable. New API keys are cpu_temp, cpu_power, ram_speed (MT/s) and ram_clock (MHz); the ARRAY packet is unchanged.
+Windows reads configured RAM transfer rate directly from SMBIOS firmware (MT/s, not a live clock). CPU temperature, CPU package power and live RAM clock remain unavailable on Windows because Grid Monitor does not install or rely on additional kernel drivers, background services or other monitoring applications. Linux reads CPU temperature from hwmon, package power from readable RAPL energy counters, and configured RAM speed from readable SMBIOS tables. No privilege changes are performed. Unsupported readings remain unavailable (null in the native API and hidden in the dashboard by default). API keys: cpu_temp, cpu_power, ram_speed (MT/s), ram_clock (MHz). The ARRAY packet remains unchanged. Existing graphics drivers are used for GPU monitoring.
 
 ## Configuration
 
