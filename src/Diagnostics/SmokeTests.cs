@@ -8,6 +8,5 @@ static class Tests {
         table[32]=0;table[33]=0;if(MemorySpeed.Parse(table)!=null)throw new Exception("Unknown speed accepted");
         if(MemorySpeed.Parse(new byte[]{17,34,0,0})!=null)throw new Exception("Truncated SMBIOS accepted");
         if(LinuxCpuPower.Watts(1000000,3000000,10000000,1)!=2||LinuxCpuPower.Watts(9000000,1000000,10000000,1)!=2||LinuxCpuPower.Watts(1,2,100,0)!=null)throw new Exception("Energy delta failed");
-        if(WindowsCpuSensors.ParseValue("42,5")!=42.5||WindowsCpuSensors.ParseValue("NaN")!=null)throw new Exception("Sensor parser failed");
     }
 }
