@@ -13,10 +13,12 @@ static class WindowsCpuSensors {
     }
     public static (double? temperature,double? power,double? ramClock) Read(){
         try {
+            using var self=Process.GetCurrentProcess();
+            int session=self.SessionId;
             bool running=false;
             foreach(string name in new[]{"HWiNFO64","HWiNFO32"}) {
                 var processes=Process.GetProcessesByName(name);
-                try{running|=processes.Any(p=>p.SessionId==Process.GetCurrentProcess().SessionId);}
+                try{running|=processes.Any(p=>p.SessionId==session);}
                 finally{foreach(var p in processes)p.Dispose();}
             }
             if(!running)return (null,null,null);
