@@ -43,7 +43,10 @@ Grid Monitor v0.4.0-alpha.6 running on Windows with a Ryzen 9 5900X and Radeon R
 | AMD Radeon | ADLX with existing AMD display driver | AMDGPU sysfs/hwmon |
 | NVIDIA | nvidia-smi, if available | nvidia-smi, if available |
 | Intel graphics | Not implemented | DRM discovery and clock; best-effort readable-client utilisation estimate |
-| CPU temperature | Not implemented | coretemp/k10temp where exposed |
+| CPU temperature | Optional HWiNFO gadget integration | coretemp/k10temp where exposed |
+| CPU package power | Optional HWiNFO gadget integration | Readable RAPL energy counters |
+| RAM configured transfer rate | SMBIOS firmware | SMBIOS when readable |
+| RAM live clock | Optional HWiNFO gadget integration | Not implemented |
 | Disk activity | Windows counters | Not implemented |
 
 AMD monitoring was tested on Ryzen 9 5900X / Radeon RX 7900 XTX; the Linux UI, CPU temperature and Intel GPU clock were tested on Bazzite with an i7-10610U. NVIDIA and other configurations still need hardware validation. Integrated graphics may not report dedicated VRAM, fan or temperature. Missing readings remain unavailable in the API, rather than fabricated. Some Linux mounts may report misleading capacity (image-based distributions); filesystem filtering remains pending.
@@ -56,6 +59,10 @@ Use [Releases](https://github.com/Riisko/Grid-650-HW-Monitor/releases) for publi
 - **Linux:** extract the application tar.gz and run `./GridMonitor` in a desktop session. Native desktop libraries are required; see the [desktop guide](docs/BUILDING.md).
 
 Exit older Grid Monitor or OHM instances before starting a new build to free the serial port and HTTP port. Back up your existing settings before testing previews.
+
+## CPU temperature, power and RAM speed
+
+Windows reads configured RAM speed directly from SMBIOS firmware (MT/s, not a live clock). For live CPU temperature, package power and RAM clock, optionally run [HWiNFO](https://www.hwinfo.com/) separately in sensors mode, enable its Gadget feature and report CPU (Tctl/Tdie) or CPU Package, CPU Package Power and Memory Clock in Gadget. Use English sensor labels and Celsius. Grid Monitor reads the current user's gadget registry values; it installs no driver and does not bundle HWiNFO. Check HWiNFO licensing for your use. Registry values can be stale if HWiNFO remains running but stops updating; verify against its Sensors window. Linux package power requires readable package RAPL counters, and configured RAM speed requires readable SMBIOS tables. No privilege changes are performed. Unsupported readings remain unavailable. New API keys are cpu_temp, cpu_power, ram_speed (MT/s) and ram_clock (MHz); the ARRAY packet is unchanged.
 
 ## Configuration
 
