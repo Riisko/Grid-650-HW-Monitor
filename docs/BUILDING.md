@@ -13,6 +13,8 @@ powershell -NoProfile -File scripts/build.ps1
 
 Use -CoreOnly to skip ADLX when testing without the C++ SDK. NVIDIA telemetry requires the installed NVIDIA driver and nvidia-smi; Intel Windows GPU telemetry is not implemented. To compile only the native bridge, run scripts/build-adlx.ps1 with the optional -AdlxSdk and -OutputDirectory parameters. The bridge is independent of the .NET project.
 
+Optional Windows CPU sensors require the current signed PawnIO driver from https://pawnio.eu/ (install separately; restart Grid Monitor). The managed LibreHardwareMonitor dependency is restored by NuGet. No driver is downloaded or installed by the build. Basic telemetry remains available without PawnIO.
+
 ## Linux x64
 
 Install .NET 10 SDK for local compilation and standard desktop libraries (libX11, libXrandr, libXi, libXcursor, libICE, libSM and fontconfig). Run from the repository root:
