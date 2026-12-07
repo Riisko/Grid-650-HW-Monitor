@@ -3,13 +3,13 @@
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 [![Desktop builds](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/build.yml/badge.svg)](https://github.com/Riisko/Grid-650-HW-Monitor/actions/workflows/build.yml)
 
-A lightweight Windows and Linux hardware monitor with Grid 650 ARRAY keyboard support and a local HTTP API compatible with Stream Deck System Vitals. No additional kernel drivers or cloud service required.
+A lightweight Windows and Linux hardware monitor with Grid 650 ARRAY keyboard support and a local HTTP API compatible with Stream Deck System Vitals. No cloud service required. Basic monitoring is driver-free apart from existing hardware drivers; optional Windows CPU telemetry uses the separately installed PawnIO driver.
 
-**Avalonia desktop for Windows and Linux.** The alpha.6 desktop was tested by the maintainer on Windows and Bazzite Linux; the 0.4.0 cleanup is pending CI validation.
+**Version 0.4.5 — Avalonia desktop for Windows and Linux.** New CPU and memory telemetry requires hardware validation.
 
 ## Screenshots
 
-Grid Monitor v0.4.0-alpha.6 running on Windows with a Ryzen 9 5900X and Radeon RX 7900 XTX.
+Earlier Grid Monitor dashboard screenshots captured on Windows with a Ryzen 9 5900X and Radeon RX 7900 XTX.
 
 ### System overview
 
@@ -43,10 +43,10 @@ Grid Monitor v0.4.0-alpha.6 running on Windows with a Ryzen 9 5900X and Radeon R
 | AMD Radeon | ADLX with existing AMD display driver | AMDGPU sysfs/hwmon |
 | NVIDIA | nvidia-smi, if available | nvidia-smi, if available |
 | Intel graphics | Not implemented | DRM discovery and clock; best-effort readable-client utilisation estimate |
-| CPU temperature | Optional HWiNFO gadget integration | coretemp/k10temp where exposed |
-| CPU package power | Optional HWiNFO gadget integration | Readable RAPL energy counters |
+| CPU temperature | Optional PawnIO / HWiNFO fallback | coretemp/k10temp where exposed |
+| CPU package power | Optional PawnIO / HWiNFO fallback | Readable RAPL energy counters |
 | RAM configured transfer rate | SMBIOS firmware | SMBIOS when readable |
-| RAM live clock | Optional HWiNFO gadget integration | Not implemented |
+| RAM live clock | Optional PawnIO / HWiNFO fallback | Not implemented |
 | Disk activity | Windows counters | Not implemented |
 
 AMD monitoring was tested on Ryzen 9 5900X / Radeon RX 7900 XTX; the Linux UI, CPU temperature and Intel GPU clock were tested on Bazzite with an i7-10610U. NVIDIA and other configurations still need hardware validation. Integrated graphics may not report dedicated VRAM, fan or temperature. Missing readings remain unavailable in the API, rather than fabricated. Some Linux mounts may report misleading capacity (image-based distributions); filesystem filtering remains pending.
@@ -62,7 +62,7 @@ Exit older Grid Monitor or OHM instances before starting a new build to free the
 
 ## CPU temperature, power and RAM speed
 
-Windows reads configured RAM speed directly from SMBIOS firmware (MT/s, not a live clock). For live CPU temperature, package power and RAM clock, optionally run [HWiNFO](https://www.hwinfo.com/) separately in sensors mode, enable its Gadget feature and report CPU (Tctl/Tdie) or CPU Package, CPU Package Power and Memory Clock in Gadget. Use English sensor labels and Celsius. Grid Monitor reads the current user's gadget registry values; it installs no driver and does not bundle HWiNFO. Check HWiNFO licensing for your use. Registry values can be stale if HWiNFO remains running but stops updating; verify against its Sensors window. Linux package power requires readable package RAPL counters, and configured RAM speed requires readable SMBIOS tables. No privilege changes are performed. Unsupported readings remain unavailable. New API keys are cpu_temp, cpu_power, ram_speed (MT/s) and ram_clock (MHz); the ARRAY packet is unchanged.
+Windows reads configured RAM transfer rate from SMBIOS firmware (MT/s, not a live clock). To enable CPU temperature and package power without another monitoring application, install the current signed [PawnIO driver](https://pawnio.eu/) from its official site, then restart Grid Monitor. Grid Monitor uses the pinned LibreHardwareMonitor 0.9.6 CPU sensor backend only; no driver installer is bundled or run automatically. Administrative access may be required for installation or hardware access. Do not disable Defender, Secure Boot or Memory Integrity. Live RAM clock is shown only when explicitly exposed by the CPU sensor provider or the optional HWiNFO gadget integration. If needed, HWiNFO can report CPU (Tctl/Tdie) or CPU Package, CPU Package Power and Memory Clock through its Gadget feature with English labels and Celsius. HWiNFO registry values may be stale if its sensor session stops refreshing. Linux uses native hwmon, readable RAPL energy counters and readable SMBIOS tables. Unsupported readings remain unavailable. API keys: cpu_temp, cpu_power, ram_speed (MT/s), ram_clock (MHz). The ARRAY packet remains unchanged.
 
 ## Configuration
 
